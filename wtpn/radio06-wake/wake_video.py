@@ -68,6 +68,15 @@ def build_base():
 BASE_P = D / "plates" / "wake_base.png"
 if not BASE_P.exists() or BASE_P.stat().st_mtime < (D / "wake_video.py").stat().st_mtime: build_base().save(BASE_P)
 base = Image.open(BASE_P).convert("RGB"); PW, PH = base.size
+# tone: the Canva plate is darker than Corner's (mean luma 26 vs 35 after the look); lift the mids and highlights
+# so it reads on a phone and survives the platforms' re-encode, keeping the blacks where they are
+import os
+from scipy.interpolate import PchipInterpolator
+TONE = {"A": [(0, 0), (20, 21), (64, 84), (150, 175), (255, 255)], "B": [(0, 0), (20, 22), (64, 90), (150, 185), (255, 255)]}
+_tp = TONE.get(os.environ.get("TONE", "A"))
+if _tp:
+    _lut = np.clip(PchipInterpolator(*zip(*_tp))(np.arange(256)), 0, 255).astype(np.uint8)
+    base = Image.fromarray(_lut[np.asarray(base)])
 
 # ---------- what the monitor is playing -> its five lights -------------------------------------------
 mb = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(D / "st" / "monbus.wav"), "-ac", "1", "-ar", str(SR16), "-f", "f32le", "-"],
@@ -127,6 +136,7 @@ TEXT, DIM, TAGC = "&H00E8EFF2&", "&H00A8ACB0&", "&H00B8BCC0&"
 RXC, TXC = "&H00A0E87C&", "&H005C7AFF&"          # green: through the monitor; red: Orla on the talk button
 FS, FM = "IBM Plex Mono SemiBold", "IBM Plex Mono Medium"
 ev = []
+LAST = max((e for e in E.values() if e["who"] != "SFX"), key=lambda e: e["start"])["id"]
 for lid, e in E.items():
     if e["who"] == "SFX": continue
     who = e["who"]; via = e["via"]
@@ -139,6 +149,7 @@ for lid, e in E.items():
     for i, p in enumerate(ph):
         start = p[0][1] - 0.05
         stop = ph[i + 1][0][1] - 0.05 if i + 1 < len(ph) else min(p[-1][2] + 0.6, e["end"] + 0.3)
+        if lid == LAST and i + 1 == len(ph): stop = T_CUT                 # the last words stay up until the cut
         ev.append([start, min(stop, T_CUT), head + " ".join(w[0] for w in p)])
 ev.sort()
 for i in range(len(ev) - 1):                          # never two caption blocks at once
@@ -222,10 +233,29 @@ def frame(t):
     fr = fr.convert("RGB"); clock_hands(fr, F, sc, t)
     return fr
 
+if "--cover" in sys.argv:                 # the thumbnail: a clean frame with the lights up, in the film's look, titled
+    tc = float(sys.argv[sys.argv.index("--cover") + 1]); frame(tc).save(D / "st" / "cover_clean.png")
+    (D / "st" / "cover.ass").write_text(
+        "[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
+        "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, "
+        "MarginR, MarginV, Encoding\n"
+        f"Style: T,{FS},56,{TEXT.rstrip('&')},&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,5,0,0,0,1\n\n"
+        "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        "Dialogue: 0,0:00:00.00,0:00:05.00,T,,0,0,0,,{\\an5\\pos(540,630)\\c&H000000&\\alpha&H3C&\\blur60\\bord0\\shad0\\p1}m -430 -200 l 430 -200 l 430 200 l -430 200{\\p0}\n"
+        "Dialogue: 1,0:00:00.00,0:00:05.00,T,,0,0,0,,{\\an5\\pos(540,540)\\fs84\\fsp14\\3a&H70&\\blur4}THE WAKE\n"
+        "Dialogue: 1,0:00:00.00,0:00:05.00,T,,0,0,0,,{\\an5\\pos(540,600)\\alpha&H40&\\bord0\\p1}m 0 0 l 460 0 l 460 3 l 0 3{\\p0}\n"
+        "Dialogue: 1,0:00:00.00,0:00:05.00,T,,0,0,0,,{\\an5\\pos(540,660)\\fs42\\fsp9\\3a&H70&\\blur4}COUNTY CLARE, IRELAND\n"
+        "Dialogue: 1,0:00:00.00,0:00:05.00,T,,0,0,0,,{\\an5\\pos(540,718)\\fs34\\fsp10\\3a&H70&\\blur4}THE NIGHT BEFORE THE FUNERAL\n"
+        "Dialogue: 1,0:00:00.00,0:00:05.00,T,,0,0,0,,{\\an8\\pos(540,250)\\fs30\\fsp12\\alpha&H30&\\3a&H70&\\blur4}TRANSMISSION 03 · PART 1\n")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(D / "st" / "cover_clean.png"), "-vf",
+         "eq=saturation=0.95:contrast=1.03,noise=alls=7,vignette=PI/5,ass=st/cover.ass:fontsdir=/root/.fonts",
+         "-q:v", "2", str(D / "cover-transmission03.jpg")], check=True, cwd=D)
+    print("cover-transmission03.jpg written"); sys.exit()
+
 if "--frames" in sys.argv:
     for tt in sys.argv[sys.argv.index("--frames") + 1].split(","):
         frame(float(tt)).save(D / "st" / f"frame_{float(tt):06.2f}.png")
-    run(["ffmpeg", "-y", "-v", "error", "-i", str(D / "st" / "frame_%s.png" % "{}"), "-f", "null", "-"]) if False else None
     print("frames written"); sys.exit()
 
 # ---------- render ----------------------------------------------------------------------------------------

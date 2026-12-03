@@ -82,3 +82,22 @@ CUT. — PART 1 / FOLLOW FOR PART 2
   behind it); he reopens it and stays at the window, which is why he's facing away when the beads start;
   Orla's talk-back into the empty room ("Is that you?") gets no answer.
 Target ~95 s + 3 s warning + 4 s end card. Two voices (Irish), no breathing sounds anywhere (user, Passenger).
+
+## Build + QC (audio draft 2, video v2)
+Audio (wake_audio.py): 130.5 s incl. 2 s black tail; -14 LUFS social master, peaks -1 dBFS (limiter).
+- Scribe on the master: every line present and right; audio-event tags show door / window / clock where
+  they should be and no breathing anywhere.
+- Clock ticks raised 4 dB (peak -12.5 dBFS against a -35 dB room) so they cut through the wind once the
+  window is open again; bead clicks +3 dB. First event (the window) at 54.6 s; first tick 76.5 s.
+- Tried iron bedsprings instead of the wooden creak (Scribe tags the creak "door creaks"); the takes weren't
+  clearly better, so the creak stays and the caption names it: [ THE BED CREAKS ].
+Video (wake_video.py): Canva plate (kitchen, 3 a.m., Mass cards, sandwiches in cling film, a bottle, the
+parent unit, a black hallway through the door, a wall clock). Kept real like Corner:
+- the five sound lights follow what the monitor plays (st/monbus.wav); while Orla holds talk they go dark
+  and the talk button glows red; they go dark when the window shuts (the wind stops);
+- the plate's clock hands painted out and redrawn stopped at ten past four (all the clocks are stopped);
+  it starts on the first tick, the second hand stepping with every tick;
+- a frozen wisp of steam painted out (it would have given the still away);
+- tone lifted to Corner's level (mean luma 36 vs Corner 35; it was 26), push-in 1.04 -> 1.10;
+- captions in Corner's style, script spelling (not Scribe's "Connor"), word-timed, last line held to the cut;
+  sound captions only for the four scares.

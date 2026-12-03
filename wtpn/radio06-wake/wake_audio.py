@@ -175,14 +175,14 @@ mon = lay(mon_ev); kit = lay(kit_ev)
 def fitN(y): return np.pad(y, (0, max(0, N - len(y))))[:N]
 # the clock: from t_tick to the cut, a slow tick ... tock, the same every time
 clk = np.zeros(N); k, side = t_tick, 0
-tk = [pk(chain(np.concatenate([tick(p), np.zeros(int(0.4 * SR))]), THROUGH)[: int(0.3 * SR)], -24.0) for p in (1150, 930)]   # by peak: a tick is all transient
+tk = [pk(chain(np.concatenate([tick(p), np.zeros(int(0.4 * SR))]), THROUGH)[: int(0.3 * SR)], -20.0) for p in (1150, 930)]   # by peak: a tick is all transient; it has to cut through the wind
 while k < t_cut:
     i = int(k * SR); x = tk[side]; clk[i:i + len(x)] += x[: max(0, N - i)]; k += 1.0; side ^= 1
 mon += clk
 # the beads: one click at a time, under the clock, from t_beads to t_beads_stop
 bc = bead_clicks(); bead = np.zeros(N); k, j = t_beads, 0
 while k < t_beads_stop:
-    x = pk(chain(bc[j % len(bc)], THROUGH), -25.0 + rng.uniform(-2, 1)); i = int(k * SR); bead[i:i + len(x)] += x[: max(0, N - i)]
+    x = pk(chain(bc[j % len(bc)], THROUGH), -22.0 + rng.uniform(-2, 1)); i = int(k * SR); bead[i:i + len(x)] += x[: max(0, N - i)]
     k += rng.uniform(1.05, 1.35); j += 1
 mon += bead
 # a drip, early: one bead, very soft, right after "When she passed." Nobody mentions it.
