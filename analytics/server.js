@@ -9,7 +9,7 @@ import { config } from './config.js';
 import db, { newDashboardToken, setSetting, getSetting, freshDatabase } from './database.js';
 import { setupStatus, saveSettings, saveGoogleServiceAccount, getAppUrl, getEmailBcc, getSmtp } from './lib/runtime-config.js';
 import { startScheduler, syncAllClarity } from './lib/scheduler.js';
-import { runReport, previewReportPdf } from './lib/reporter.js';
+import { runReport, previewReportPdf, reportForSendLink, releaseBySendLink } from './lib/reporter.js';
 import { gatherReportData } from './lib/report-data.js';
 import { nextRunAt, addDays, todayISO } from './lib/dates.js';
 import * as ga4 from './lib/ga4.js';
@@ -903,6 +903,58 @@ app.post('/api/console/sites', async (req, res) => {
   const sites = db.prepare('SELECT client_name, domain, dashboard_token FROM sites WHERE active = 1 ORDER BY client_name').all();
   res.setHeader('Cache-Control', 'no-store');
   res.json({ sites: sites.map(s => ({ client: s.client_name, domain: s.domain, dashboardUrl: `${base}/r/${s.dashboard_token}` })) });
+});
+
+// ─── The Send button in the owner's copy of a report ─────────────
+// A preview or a held report reaches the owner with a button: "Send this
+// to <client>". The link is signed and names one stored report (see
+// lib/reporter.js), so it needs no login: holding the owner's email is
+// the authority, as it is for a password reset. Opening the link only
+// shows a page that asks him to confirm. Nothing is sent on a GET, because
+// mail scanners and link previews follow every link in an email.
+const sendTaps = { at: 0, n: 0 };
+const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function sendPage(title, body, status = 200) {
+  return [status, `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>${h(title)} · North Bear Pulse</title>
+<meta name="robots" content="noindex,nofollow"><link rel="icon" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=3"></head>
+<body><div class="container" style="max-width:560px;margin:60px auto;text-align:center">
+<img src="/assets/nbm-logo-light-trimmed.png" alt="North Bear Media" style="height:44px;margin-bottom:24px">
+<div class="panel"><h2>${h(title)}</h2>${body}</div>
+</div></body></html>`];
+}
+function sendLinkProblem(found) {
+  const say = (title, line, status) => sendPage(title, `<p class="hint" style="margin-top:10px;line-height:1.6">${line}</p>`, status);
+  if (found.state === 'expired') return say('This button has run out', 'Send buttons work for 14 days. Open Pulse, find the site, open History and send the report from there.', 410);
+  if (found.state === 'sent') return say('Already sent', `This report has already gone to ${h((found.recipients || []).join(', '))}. Nothing was sent again.`, 200);
+  if (found.state === 'client') return say('Already with the client', `This report went to ${h((found.recipients || []).join(', '))} at the time. Nothing was sent again.`, 200);
+  return say('This link does not match a report', 'The link may not have been copied in full, or the report is no longer stored. Open Pulse, find the site and open History.', 404);
+}
+app.get('/send/:token', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const found = reportForSendLink(req.params.token);
+  if (found.state !== 'ready') { const [status, page] = sendLinkProblem(found); return res.status(status).type('html').send(page); }
+  const held = String(found.report.sent_to || '').startsWith('HELD→');
+  const [status, page] = sendPage('Send this report to the client?', `
+<p style="margin-top:12px;line-height:1.7"><strong>${h(found.site.client_name)}</strong><br>${h(found.report.period_label)}<br>To: ${h(found.recipients.join(', '))}</p>
+${held && found.report.error ? `<p class="hint" style="margin-top:10px;line-height:1.6;text-align:left">${h(found.report.error)}</p>` : ''}
+<form method="post" action="/send/${h(req.params.token)}" style="margin-top:18px"><button class="btn primary" type="submit">Send it now</button></form>
+<p class="hint" style="margin-top:14px;line-height:1.6">The client gets the report you read, without the note that was only for you. It can be sent once.</p>`);
+  res.status(status).type('html').send(page);
+});
+app.post('/send/:token', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (Date.now() - sendTaps.at > 60_000) { sendTaps.at = Date.now(); sendTaps.n = 0; }
+  if (++sendTaps.n > 20) return res.status(429).type('html').send(sendPage('Too many tries', '<p class="hint" style="margin-top:10px">Wait a minute and press the button again.</p>', 429)[1]);
+  const done = await releaseBySendLink(req.params.token);
+  if (done.state === 'done') {
+    return res.type('html').send(sendPage('Sent', `<p style="margin-top:12px;line-height:1.7">The ${h(done.report.period_label)} report for <strong>${h(done.site.client_name)}</strong> has gone to ${h(done.recipients.join(', '))}.</p>`)[1]);
+  }
+  if (done.state === 'failed') {
+    return res.status(502).type('html').send(sendPage('It did not send', `<p class="hint" style="margin-top:10px;line-height:1.6">${h(String(done.error || '').slice(0, 200))}</p><p class="hint" style="margin-top:10px">Nothing has gone to the client. The button can be pressed again.</p>`, 502)[1]);
+  }
+  const [status, page] = sendLinkProblem(done);
+  res.status(status).type('html').send(page);
 });
 
 // ─── Pages + static ───────────────────────────────────────────────
