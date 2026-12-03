@@ -140,6 +140,11 @@ addColumnIfMissing('sites', 'monitor_hidden_ok', 'INTEGER NOT NULL DEFAULT 0');
 // default; the owner can switch it off per site in the Uptime view. It is
 // still never shown until there are 14 well measured days in the period.
 addColumnIfMissing('sites', 'uptime_in_reports', 'INTEGER NOT NULL DEFAULT 1');
+// The email a client would have received, kept beside a report that went
+// to the owner only (a preview or a held report). The Send button in the
+// owner's copy sends exactly this, so the client gets what the owner read
+// and not a fresh rewrite of it.
+addColumnIfMissing('reports', 'client_email', "TEXT DEFAULT ''");
 
 export function newDashboardToken() {
   return randomBytes(24).toString('hex');

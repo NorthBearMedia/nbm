@@ -77,16 +77,25 @@ const firstName = site => String(site.contact_name || '').trim().split(/\s+/)[0]
 
 // Shown only on copies that go to the owner (previews and held reports):
 // what the sense check found. Never part of an email a client receives.
-function ownerBanner(check, held, realTo) {
-  if (!check || (!held && !check.holds.length && !check.notes.length)) return '';
+function ownerBanner(check, held, realTo, sendUrl = '') {
+  check = check || { holds: [], notes: [] };
+  if (!held && !check.holds.length && !check.notes.length && !sendUrl) return '';
   const li = items => items.map(t => `<li style="margin:0 0 6px;">${esc(t)}</li>`).join('');
   const title = held ? 'Held back: this report has NOT gone to the client'
-    : check.holds.length ? 'Sense check: this would be held if the site were live' : 'Sense check: passed, with notes';
+    : check.holds.length ? 'Sense check: this would be held if the site were live'
+    : check.notes.length ? 'Sense check: passed, with notes' : 'Preview: this copy has come to you only';
+  // One tap from the owner's inbox, no console and no password. The link
+  // opens a page that asks him to confirm (so a mail scanner following
+  // links cannot send anything), and the client then gets exactly this
+  // report without this note.
+  const button = sendUrl ? `<div style="margin-top:14px;"><a href="${esc(sendUrl)}" style="display:inline-block;background:#0f1012;color:#ffffff;padding:12px 22px;font-family:${SANS};font-size:13px;font-weight:bold;text-decoration:none;">Send this to ${esc(realTo.join(', '))}</a></div>
+    <div style="margin-top:8px;color:#575b61;">It opens a page that asks you to confirm. The client gets exactly this report, without this yellow note. The button works for 14 days and only once.</div>` : '';
   return `<tr><td style="background:#fff7dc;border-bottom:3px solid #f2c230;padding:18px 32px;font-family:${SANS};font-size:13px;line-height:1.5;color:#16181b;">
     <strong style="font-size:14px;">${title}</strong>
     ${check.holds.length ? `<div style="margin:10px 0 4px;font-weight:bold;">Why:</div><ul style="margin:0;padding-left:18px;">${li(check.holds)}</ul>` : ''}
     ${check.notes.length ? `<div style="margin:10px 0 4px;font-weight:bold;">Notes:</div><ul style="margin:0;padding-left:18px;">${li(check.notes)}</ul>` : ''}
-    ${held ? `<div style="margin-top:10px;">It would have gone to ${esc(realTo.join(', '))}. To send it as it is, open Pulse, find the site, open History and press <strong>Send to client</strong>. Nothing else will be sent for this period until you do.</div>` : ''}
+    ${held ? `<div style="margin-top:10px;">It would have gone to ${esc(realTo.join(', '))}. ${sendUrl ? 'To send it as it is, use the button below, or' : 'To send it as it is,'} open Pulse, find the site, open History and press <strong>Send to client</strong>. Nothing else will be sent for this period until you do.</div>` : ''}
+    ${button}
   </td></tr>`;
 }
 
@@ -208,7 +217,40 @@ function reportEmailText(site, data, periodText) {
   return lines.join('\n');
 }
 
-export async function sendReportEmail(site, data, pdfBuffer, periodText, filename, { check = null, held = false } = {}) {
+// The email exactly as a client receives it: no owner note.
+export function clientEmail(site, data, periodText) {
+  return {
+    subject: `Your website report: ${site.client_name} (${periodText})`,
+    html: reportEmailHtml(site, data, periodText, ''),
+    text: reportEmailText(site, data, periodText),
+  };
+}
+
+// Send a stored client email (the one the owner read as a preview or a
+// held report) to the client, with the stored PDF. Same sender, copy and
+// headers as any other report a client receives.
+export async function sendStoredReport(stored, pdfBuffer) {
+  const replyTo = getReplyTo();
+  await mailer().sendMail({
+    from: getEmailFrom(),
+    to: stored.to,
+    bcc: getEmailBcc() || undefined,
+    replyTo: replyTo || undefined,
+    subject: stored.subject,
+    html: stored.html,
+    text: stored.text,
+    headers: replyTo ? { 'List-Unsubscribe': `<mailto:${replyTo}?subject=Unsubscribe>` } : undefined,
+    attachments: [
+      { filename: stored.filename || 'website-report.pdf', content: pdfBuffer, contentType: 'application/pdf' },
+      { filename: 'nbm-logo.png', path: LOGO, cid: 'nbmlogo' },
+    ],
+  });
+}
+
+// ownerOnly: make an owner copy even when the site is live (a preview asked
+// for on purpose). toClient: the owner's own Send decision, which goes to
+// the client even when the site is not switched to live.
+export async function sendReportEmail(site, data, pdfBuffer, periodText, filename, { check = null, held = false, sendUrl = '', ownerOnly = false, toClient = false } = {}) {
   const realTo = site.contact_emails.split(',').map(e => e.trim()).filter(Boolean);
   if (!realTo.length) throw new Error('No contact email set for this client');
   // A site reaches its actual CLIENT only when the owner has switched THAT
@@ -220,12 +262,12 @@ export async function sendReportEmail(site, data, pdfBuffer, periodText, filenam
   const live = site.delivery_live === 1;
   // A report the sense check held goes to the owner only, whatever the
   // site's live switch says.
-  const test = !live || held;
+  const test = !toClient && (ownerOnly || !live || held);
   const to = test ? [getOwnerEmail()] : realTo;
   const subject = (held ? `[HELD, needs a look before it goes to ${realTo.join(', ')}] `
     : test ? `[PREVIEW, would send to ${realTo.join(', ')}] ` : '')
     + `Your website report: ${site.client_name} (${periodText})`;
-  const banner = test ? ownerBanner(check, held, realTo) : '';
+  const banner = test ? ownerBanner(check, held, realTo, sendUrl) : '';
   const replyTo = getReplyTo();
   await mailer().sendMail({
     from: getEmailFrom(),
@@ -234,7 +276,7 @@ export async function sendReportEmail(site, data, pdfBuffer, periodText, filenam
     replyTo: replyTo || undefined,
     subject,
     html: reportEmailHtml(site, data, periodText, banner),
-    text: reportEmailText(site, data, periodText),
+    text: (test && sendUrl ? `This copy came to you only. To send it to ${realTo.join(', ')}, open: ${sendUrl}\n\n` : '') + reportEmailText(site, data, periodText),
     headers: replyTo ? { 'List-Unsubscribe': `<mailto:${replyTo}?subject=Unsubscribe%20${encodeURIComponent(site.domain || site.client_name)}>` } : undefined,
     attachments: [
       { filename, content: pdfBuffer, contentType: 'application/pdf' },

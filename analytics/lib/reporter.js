@@ -1,19 +1,95 @@
 // Orchestrates one report run: gather data → render PDF → email → record.
-import { writeFileSync } from 'fs';
+import { writeFileSync, readFileSync } from 'fs';
 import { join } from 'path';
-import db from '../database.js';
+import { createHmac, timingSafeEqual, randomBytes } from 'crypto';
+import db, { getSetting, setSetting } from '../database.js';
 import { config } from '../config.js';
 import { gatherReportData } from './report-data.js';
 import { generateReportPdf } from './pdf.js';
-import { sendReportEmail } from './email.js';
+import { sendReportEmail, clientEmail, sendStoredReport } from './email.js';
 import { periodFor, formatDate } from './dates.js';
 import { senseCheck, checkSummary } from './sensecheck.js';
+import { getAppUrl } from './runtime-config.js';
 
 function slug(s) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'site';
 }
 
-export async function runReport(site, { trigger = 'scheduled', period } = {}) {
+// ── The Send button ─────────────────────────────────────────────────────
+// A report that went to the owner only (a preview, or one the sense check
+// held) carries a button in his copy: "Send this to <client>". It is a
+// signed link, good for 14 days and for one send, so he can release a
+// report from his phone without opening the console. The link names the
+// stored PDF, which is fixed before the email is written; the signature
+// is made with a secret that never leaves this server.
+const SEND_LINK_DAYS = 14;
+function sendSecret() {
+  let secret = getSetting('release_secret');
+  if (!secret) { secret = randomBytes(32).toString('hex'); setSetting('release_secret', secret); }
+  return secret;
+}
+const sendSignature = (name, exp) => createHmac('sha256', sendSecret()).update(`${name}.${exp}`).digest('hex');
+
+export function sendLink(storedName, now = Date.now()) {
+  const base = getAppUrl();
+  if (!base || !storedName) return '';
+  const exp = now + SEND_LINK_DAYS * 86400_000;
+  return `${base}/send/${Buffer.from(storedName).toString('base64url')}.${exp}.${sendSignature(storedName, exp)}`;
+}
+
+// The report a Send link points at, and where it stands:
+//   bad | expired | missing | ready | sent (already released) | client (it went to the client at the time)
+export function reportForSendLink(token) {
+  const [b64, expText, sig] = String(token || '').split('.');
+  let name = '';
+  try { name = Buffer.from(b64 || '', 'base64url').toString('utf8'); } catch { /* bad */ }
+  const exp = Number(expText);
+  if (!name || !Number.isFinite(exp) || !/^[a-f0-9]{64}$/.test(sig || '')) return { state: 'bad' };
+  if (!timingSafeEqual(Buffer.from(sig), Buffer.from(sendSignature(name, exp)))) return { state: 'bad' };
+  if (exp < Date.now()) return { state: 'expired' };
+  const report = db.prepare("SELECT * FROM reports WHERE pdf_path = ? AND status = 'sent' ORDER BY id DESC LIMIT 1").get(name);
+  const site = report && db.prepare('SELECT * FROM sites WHERE id = ?').get(report.site_id);
+  if (!report || !site) return { state: 'missing' };
+  const to = String(report.sent_to || '');
+  const recipients = to.split(',').map(t => t.trim().replace(/^(HELD|TEST|RELEASED)→/, '')).filter(Boolean);
+  const state = /^(HELD|TEST)→/.test(to) ? 'ready' : to.startsWith('RELEASED→') ? 'sent' : 'client';
+  return { state, report, site, recipients };
+}
+
+// Send the report a link points at to its client. The row is claimed
+// first, so two taps, or a tap and a click in the console, cannot both
+// send. The client gets the stored email and PDF, exactly what the owner
+// read. A report from before the button existed has no stored email, so
+// that one is made again for the same period, as the console does.
+export async function releaseBySendLink(token) {
+  const found = reportForSendLink(token);
+  if (found.state !== 'ready') return found;
+  const { report, site } = found;
+  const claim = db.prepare(`UPDATE reports SET sent_to = REPLACE(REPLACE(sent_to, 'HELD→', 'RELEASED→'), 'TEST→', 'RELEASED→')
+    WHERE id = ? AND (sent_to LIKE 'HELD→%' OR sent_to LIKE 'TEST→%')`).run(report.id);
+  if (!claim.changes) return { ...found, state: 'sent' };
+  try {
+    let stored = null;
+    try { stored = JSON.parse(report.client_email || 'null'); } catch { /* none kept */ }
+    if (stored?.html && stored.to?.length) {
+      await sendStoredReport(stored, readFileSync(join(config.reportsDir, report.pdf_path)));
+    } else {
+      const again = await runReport(site, { trigger: 'manual', toClient: true, period: { start: report.period_start, end: report.period_end, label: report.period_label } });
+      if (!again.ok) throw new Error(again.error);
+    }
+    const note = `Sent to the client with the email button on ${formatDate(new Date().toISOString().slice(0, 10))}.`;
+    db.prepare('UPDATE reports SET error = ? WHERE id = ?').run([report.error, note].filter(Boolean).join(' || ').slice(0, 1500), report.id);
+    console.log(`[report] released by the owner's Send button: ${site.client_name} (${report.period_label})`);
+    return { ...found, state: 'done' };
+  } catch (err) {
+    // Hand it back, so the button can be pressed again once the cause is fixed.
+    db.prepare('UPDATE reports SET sent_to = ? WHERE id = ?').run(report.sent_to, report.id);
+    console.error(`[report] Send button failed for ${site.client_name}: ${err.message}`);
+    return { ...found, state: 'failed', error: err.message };
+  }
+}
+
+export async function runReport(site, { trigger = 'scheduled', period, ownerOnly = false, toClient = false } = {}) {
   const p = period || periodFor(site.report_frequency, trigger === 'scheduled' ? 'scheduled' : 'requested');
   const periodText = p.label || `${formatDate(p.start)} – ${formatDate(p.end)}`;
   try {
@@ -33,12 +109,14 @@ export async function runReport(site, { trigger = 'scheduled', period } = {}) {
     const held = check.outcome === 'hold' && trigger !== 'manual';
     const pdf = await generateReportPdf(data);
     const filename = `${slug(site.client_name)}-report-${p.start}-to-${p.end}.pdf`;
-    const sentTo = await sendReportEmail(site, data, pdf, periodText, filename, { check, held });
+    // Named before the email is written: the owner's copy carries a Send
+    // button that points at this file.
+    let storedName = `${site.id}-${Date.now()}-${filename}`;
+    const sentTo = await sendReportEmail(site, data, pdf, periodText, filename, { check, held, ownerOnly, toClient, sendUrl: sendLink(storedName) });
     // Store the PDF for the admin download button only once the email has
     // gone: a failed send used to leave an orphaned file on the volume, and
     // a full disk must never turn a sent email into a 'failed' row (which
     // would make the scheduler send it again tomorrow).
-    let storedName = `${site.id}-${Date.now()}-${filename}`;
     try {
       writeFileSync(join(config.reportsDir, storedName), pdf);
     } catch (e) {
@@ -48,9 +126,15 @@ export async function runReport(site, { trigger = 'scheduled', period } = {}) {
     // The status column only allows 'sent' or 'failed' (and the table
     // must never be rebuilt), so a held report is a 'sent' row whose
     // recipients start with HELD and whose reason sits in the error text.
-    db.prepare(`INSERT INTO reports (site_id, period_start, period_end, period_label, pdf_path, sent_to, trigger_type, status, error)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'sent', ?)`)
-      .run(site.id, p.start, p.end, periodText, storedName, sentTo.join(', '), trigger, checkSummary(check, held));
+    // An owner-only copy keeps the client's version of the email beside
+    // it, for the Send button to send later, word for word.
+    const ownerCopy = sentTo.some(t => /^(HELD|TEST)→/.test(t));
+    const kept = ownerCopy && storedName
+      ? JSON.stringify({ ...clientEmail(site, data, periodText), to: site.contact_emails.split(',').map(e => e.trim()).filter(Boolean), filename })
+      : '';
+    db.prepare(`INSERT INTO reports (site_id, period_start, period_end, period_label, pdf_path, sent_to, trigger_type, status, error, client_email)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`)
+      .run(site.id, p.start, p.end, periodText, storedName, sentTo.join(', '), trigger, checkSummary(check, held), kept);
     const previewed = sentTo.some(t => t.startsWith('TEST→'));
     console.log(`[report] ${held ? 'HELD' : 'sent'} ${site.client_name} (${periodText}) → ${sentTo.length} recipient(s)${previewed ? ' [preview to owner, site not live]' : ''}${held ? ` [${check.holds.length} reason(s)]` : ''}${check.swapped ? ' [analysis swapped to standard]' : ''}`);
     return { ok: true, sentTo, periodText, warnings: data.warnings, held, check };

@@ -1099,6 +1099,52 @@ export async function sendTrackingCodeWhenReady() {
   return { waiting: still.length, sent };
 }
 
+// One-off, December 2026. Two reports were waiting when the Send button
+// arrived: one the sense check had held, whose email went out before it
+// could carry a button, and the first report for a new site, kept back
+// until a new site's first report had been put right. Each goes to the
+// owner, once, with its button. Nothing here reaches a client.
+const FIRST_PREVIEWS = [
+  { domain: 'reynoldslogisticservices.com', start: '2026-11-01', end: '2026-11-30', label: 'November 2026' },
+];
+export async function sendButtonCatchUp() {
+  let done = [];
+  try { done = JSON.parse(getSetting('send_button_catchup') || '[]'); } catch { /* start fresh */ }
+  const mark = key => { done.push(key); setSetting('send_button_catchup', JSON.stringify(done)); };
+  const { runReport, sendLink } = await import('./reporter.js');
+  const { sendAlert } = await import('./monitor.js');
+
+  // Held in the last ten days, still waiting, and sent before the button.
+  const waiting = db.prepare(`SELECT r.id, r.pdf_path, r.period_label, r.sent_to, s.client_name FROM reports r JOIN sites s ON s.id = r.site_id
+    WHERE r.status = 'sent' AND r.sent_to LIKE 'HELD→%' AND r.pdf_path != '' AND (r.client_email IS NULL OR r.client_email = '')
+      AND r.created_at > datetime('now', '-10 day')`).all();
+  for (const r of waiting) {
+    const key = `held:${r.id}`;
+    const url = sendLink(r.pdf_path);
+    if (done.includes(key) || !url) continue;
+    await sendAlert(`send-button:${r.id}`, `HELD REPORT: ${r.client_name} (${r.period_label}) is still waiting`, [
+      `The ${r.period_label} report for ${r.client_name} was held by the sense check and has not gone to the client.`, '',
+      `To send it to ${r.sent_to.replace(/HELD→/g, '')}, open this link and confirm:`, url, '',
+      'The link works for 14 days and only once. The report is made again for the same period when you send it.'].join('\n'), { once: true });
+    mark(key);
+  }
+
+  // A first preview for a new site. Tried on three boots at most, and the
+  // owner is told why if it cannot be made.
+  for (const want of FIRST_PREVIEWS) {
+    const key = `preview:${want.domain}:${want.start}`;
+    if (done.includes(key) || done.filter(k => k === `tried:${key}`).length >= 3) continue;
+    const site = db.prepare("SELECT * FROM sites WHERE active = 1 AND lower(replace(domain,'www.','')) = ?").get(want.domain);
+    if (!site || !site.contact_emails) continue;
+    const result = await runReport(site, { trigger: 'manual', ownerOnly: true, period: { start: want.start, end: want.end, label: want.label } });
+    if (result.ok) { mark(key); continue; }
+    mark(`tried:${key}`);
+    console.error('[ops] first preview not made for', want.domain, ':', result.error);
+    await sendAlert(`first-preview:${key}`, `REPORT NOT MADE: ${site.client_name} (${want.label})`,
+      [`Pulse could not make the ${want.label} report for ${site.client_name}.`, '', `Reason: ${String(result.error || 'unknown').slice(0, 400)}`].join('\n'), { once: true }).catch(() => {});
+  }
+}
+
 // Search Console wiring gets completed hands-off, hourly, idempotently.
 // GA4: adopt an existing property whose web stream matches the domain, or
 // CREATE property + web stream in the agency's GA account (delegated).
@@ -2197,6 +2243,7 @@ export function scheduleOpsSweep() {
     // The Google tag and Fathom site are made about four and a half
     // minutes after boot, so look soon after that, then again, then hourly.
     for (const ms of [330_000, 480_000, 780_000]) setTimeout(() => sendTrackingCodeWhenReady().catch(e => console.error('[ops] tracking code:', e.message)), ms);
+    setTimeout(() => sendButtonCatchUp().catch(e => console.error('[ops] send button catch-up:', e.message)), 100_000);
     cron.schedule('57 * * * *', () => sendTrackingCodeWhenReady().catch(e => console.error('[ops] tracking code:', e.message)), { timezone: config.timezone, noOverlap: true });
   } catch (e) { console.error('[onboard] schedule failed:', e.message); }
   setTimeout(() => onboardNewSites().catch(e => console.error('[onboard]', e.message)), 240_000);
