@@ -1,0 +1,2858 @@
+{
+ "c01": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 6.4,
+   "voiced": 1.0,
+   "dur": 1.36,
+   "gap": 0.64,
+   "heard": "Orla, you there?",
+   "irl": 0.246,
+   "score": 4.024
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 8.3,
+   "voiced": 1.0,
+   "dur": 1.48,
+   "gap": 0.88,
+   "heard": "Orla, you there?",
+   "irl": 0.133,
+   "score": 3.955
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 5.3,
+   "voiced": 0.98,
+   "dur": 1.5,
+   "gap": 0.96,
+   "heard": "Orla, you there?",
+   "irl": 0.258,
+   "score": 3.954
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 6.8,
+   "voiced": 0.98,
+   "dur": 1.48,
+   "gap": 0.92,
+   "heard": "Orla, you there?",
+   "irl": 0.171,
+   "score": 3.911
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 7.5,
+   "voiced": 1.0,
+   "dur": 1.52,
+   "gap": 0.8,
+   "heard": "Orla, you there?",
+   "irl": 0.111,
+   "score": 3.843
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.3,
+   "voiced": 1.0,
+   "dur": 1.4,
+   "gap": 0.72,
+   "heard": "Orla, you there?",
+   "irl": 0.114,
+   "score": 3.749
+  }
+ ],
+ "o01": [
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.5,
+   "voiced": 0.92,
+   "dur": 1.3,
+   "gap": 0.98,
+   "heard": "I'm here. What's wrong?",
+   "irl": 0.388,
+   "score": 4.138
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 6.0,
+   "voiced": 0.91,
+   "dur": 1.66,
+   "gap": 1.06,
+   "heard": "I'm here. What's wrong?",
+   "irl": 0.383,
+   "score": 4.096
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 5.8,
+   "voiced": 0.95,
+   "dur": 1.26,
+   "gap": 0.94,
+   "heard": "I'm here. What's wrong?",
+   "irl": 0.427,
+   "score": 4.082
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.0,
+   "voiced": 0.93,
+   "dur": 1.26,
+   "gap": 0.8,
+   "heard": "I'm here. What's wrong?",
+   "irl": 0.431,
+   "score": 4.013
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 3.3,
+   "voiced": 0.91,
+   "dur": 1.24,
+   "gap": 0.7,
+   "heard": "I'm here. What's wrong?",
+   "irl": 0.406,
+   "score": 3.878
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 2.9,
+   "voiced": 0.92,
+   "dur": 1.0,
+   "gap": 0.86,
+   "heard": "I'm here. What's wrong?",
+   "irl": 0.446,
+   "score": 3.843
+  }
+ ],
+ "c02": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 8.5,
+   "voiced": 0.77,
+   "dur": 0.74,
+   "gap": 0.84,
+   "heard": "She's looking at me.",
+   "irl": 0.258,
+   "score": 4.227
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 5.7,
+   "voiced": 0.84,
+   "dur": 0.82,
+   "gap": 0.44,
+   "heard": "She's looking at me.",
+   "irl": 0.246,
+   "score": 3.964
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 7.7,
+   "voiced": 0.79,
+   "dur": 0.82,
+   "gap": 0.74,
+   "heard": "She's looking at me.",
+   "irl": 0.114,
+   "score": 3.872
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 7.2,
+   "voiced": 0.83,
+   "dur": 0.8,
+   "gap": 0.82,
+   "heard": "She's looking at me.",
+   "irl": 0.111,
+   "score": 3.824
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 4.4,
+   "voiced": 0.75,
+   "dur": 0.78,
+   "gap": 0.84,
+   "heard": "She's looking at me.",
+   "irl": 0.171,
+   "score": 3.711
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 4.5,
+   "voiced": 0.8,
+   "dur": 0.74,
+   "gap": 0.72,
+   "heard": "She's looking at me.",
+   "irl": 0.133,
+   "score": 3.638
+  }
+ ],
+ "o02": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 9.4,
+   "voiced": 0.81,
+   "dur": 1.34,
+   "gap": 0.38,
+   "heard": "Her eyes are closed, Connor.",
+   "irl": 0.406,
+   "score": 4.38
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 8.7,
+   "voiced": 0.81,
+   "dur": 1.46,
+   "gap": 0.82,
+   "heard": "Her eyes are closed, Connor.",
+   "irl": 0.427,
+   "score": 4.328
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 8.4,
+   "voiced": 0.75,
+   "dur": 1.32,
+   "gap": 0.58,
+   "heard": "Her eyes are closed, Connor.",
+   "irl": 0.388,
+   "score": 4.304
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 7.6,
+   "voiced": 0.81,
+   "dur": 1.34,
+   "gap": 0.5,
+   "heard": "Her eyes are closed, Connor.",
+   "irl": 0.446,
+   "score": 4.237
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 7.4,
+   "voiced": 0.76,
+   "dur": 1.34,
+   "gap": 0.46,
+   "heard": "Her eyes are closed, Connor.",
+   "irl": 0.431,
+   "score": 4.213
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.74,
+   "dur": 1.24,
+   "gap": 0.72,
+   "heard": "Her eyes are closed, Connor.",
+   "irl": 0.383,
+   "score": 4.172
+  }
+ ],
+ "c03": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 8.3,
+   "voiced": 0.83,
+   "dur": 1.62,
+   "gap": 0.96,
+   "heard": "I know. She's still looking at me.",
+   "irl": 0.246,
+   "score": 4.18
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.4,
+   "voiced": 0.78,
+   "dur": 2.36,
+   "gap": 1.34,
+   "heard": "I know. She's still looking at me.",
+   "irl": 0.258,
+   "score": 4.049
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 9.6,
+   "voiced": 0.8,
+   "dur": 2.02,
+   "gap": 0.94,
+   "heard": "I know. She's still looking at me.",
+   "irl": 0.111,
+   "score": 4.024
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 5.6,
+   "voiced": 0.75,
+   "dur": 2.32,
+   "gap": 0.72,
+   "heard": "I know. She's still looking at me.",
+   "irl": 0.171,
+   "score": 3.81
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.7,
+   "voiced": 0.81,
+   "dur": 2.06,
+   "gap": 0.72,
+   "heard": "I know. She's still looking at me.",
+   "irl": 0.114,
+   "score": 3.788
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.3,
+   "voiced": 0.75,
+   "dur": 1.88,
+   "gap": 0.74,
+   "heard": "I know. She's still looking at me.",
+   "irl": 0.133,
+   "score": 3.707
+  }
+ ],
+ "o03": [
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 12.1,
+   "voiced": 0.73,
+   "dur": 1.18,
+   "gap": 0.86,
+   "heard": "You're some eejit.",
+   "irl": 0.383,
+   "score": 4.6
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 10.5,
+   "voiced": 0.68,
+   "dur": 0.96,
+   "gap": 0.44,
+   "heard": "You're some eejit.",
+   "irl": 0.431,
+   "score": 4.472
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 10.0,
+   "voiced": 0.82,
+   "dur": 0.84,
+   "gap": 0.48,
+   "heard": "You're some eejit.",
+   "irl": 0.388,
+   "score": 4.43
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 8.0,
+   "voiced": 0.73,
+   "dur": 0.9,
+   "gap": 0.36,
+   "heard": "You're some eejit.",
+   "irl": 0.406,
+   "score": 4.266
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.4,
+   "voiced": 0.75,
+   "dur": 1.18,
+   "gap": 0.8,
+   "heard": "You're some eejit.",
+   "irl": 0.427,
+   "score": 4.137
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 5.9,
+   "voiced": 0.8,
+   "dur": 1.1,
+   "gap": 0.66,
+   "heard": "You're some eejit.",
+   "irl": 0.446,
+   "score": 4.088
+  }
+ ],
+ "c04": [
+  {
+   "take": "R3",
+   "acc": 0.89,
+   "spread": 9.7,
+   "voiced": 0.75,
+   "dur": 2.74,
+   "gap": 0.52,
+   "heard": "It's so quiet in here. Even the clock stopped.",
+   "irl": 0.246,
+   "score": 3.963
+  },
+  {
+   "take": "R2",
+   "acc": 0.89,
+   "spread": 12.8,
+   "voiced": 0.78,
+   "dur": 3.0,
+   "gap": 0.54,
+   "heard": "It's so quiet in here. Even the clock stopped.",
+   "irl": 0.111,
+   "score": 3.889
+  },
+  {
+   "take": "Q0",
+   "acc": 0.89,
+   "spread": 10.2,
+   "voiced": 0.75,
+   "dur": 2.9,
+   "gap": 0.7,
+   "heard": "It's so quiet in here. Even the clock stopped.",
+   "irl": 0.171,
+   "score": 3.857
+  },
+  {
+   "take": "R1",
+   "acc": 0.89,
+   "spread": 7.0,
+   "voiced": 0.74,
+   "dur": 2.92,
+   "gap": 0.84,
+   "heard": "It's so quiet in here. Even the clock stopped.",
+   "irl": 0.258,
+   "score": 3.763
+  },
+  {
+   "take": "R0",
+   "acc": 0.89,
+   "spread": 7.5,
+   "voiced": 0.76,
+   "dur": 2.72,
+   "gap": 0.6,
+   "heard": "It's so quiet in here. Even the clock stopped.",
+   "irl": 0.133,
+   "score": 3.561
+  },
+  {
+   "take": "Q1",
+   "acc": 0.89,
+   "spread": 6.8,
+   "voiced": 0.74,
+   "dur": 2.8,
+   "gap": 0.6,
+   "heard": "It's so quiet in here. Even the clock stopped.",
+   "irl": 0.114,
+   "score": 3.465
+  }
+ ],
+ "o04": [
+  {
+   "take": "R1",
+   "acc": 0.74,
+   "spread": 5.1,
+   "voiced": 0.82,
+   "dur": 3.62,
+   "gap": 0.78,
+   "heard": "Mam stopped it. 10 past 4:00, when she passed.",
+   "irl": 0.427,
+   "score": 3.234
+  },
+  {
+   "take": "Q0",
+   "acc": 0.74,
+   "spread": 4.9,
+   "voiced": 0.79,
+   "dur": 4.0,
+   "gap": 0.92,
+   "heard": "Mam stopped it. 10 past 4:00, when she passed.",
+   "irl": 0.383,
+   "score": 3.219
+  },
+  {
+   "take": "R2",
+   "acc": 0.74,
+   "spread": 4.4,
+   "voiced": 0.83,
+   "dur": 3.46,
+   "gap": 0.76,
+   "heard": "Mam stopped it. 10 past 4:00, when she passed.",
+   "irl": 0.446,
+   "score": 3.181
+  },
+  {
+   "take": "R3",
+   "acc": 0.74,
+   "spread": 4.4,
+   "voiced": 0.85,
+   "dur": 3.68,
+   "gap": 0.54,
+   "heard": "Mam stopped it. 10 past 4:00, when she passed.",
+   "irl": 0.406,
+   "score": 3.174
+  },
+  {
+   "take": "R0",
+   "acc": 0.74,
+   "spread": 4.2,
+   "voiced": 0.86,
+   "dur": 3.54,
+   "gap": 0.62,
+   "heard": "Mam stopped it. 10 past 4:00, when she passed.",
+   "irl": 0.431,
+   "score": 3.161
+  },
+  {
+   "take": "Q1",
+   "acc": 0.74,
+   "spread": 3.9,
+   "voiced": 0.83,
+   "dur": 3.28,
+   "gap": 0.64,
+   "heard": "Mam stopped it. 10 past 4:00, when she passed.",
+   "irl": 0.388,
+   "score": 3.133
+  }
+ ],
+ "c05": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 11.1,
+   "voiced": 0.95,
+   "dur": 2.9,
+   "gap": 0.96,
+   "heard": "Can I not leave her on her own for a bit? She's not going anywhere.",
+   "irl": 0.258,
+   "score": 4.444
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 11.0,
+   "voiced": 0.92,
+   "dur": 2.74,
+   "gap": 0.52,
+   "heard": "Can I not leave her on her own for a bit? She's not going anywhere.",
+   "irl": 0.246,
+   "score": 4.406
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 13.0,
+   "voiced": 0.94,
+   "dur": 2.88,
+   "gap": 0.62,
+   "heard": "Can I not leave her on her own for a bit? She's not going anywhere.",
+   "irl": 0.171,
+   "score": 4.342
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 11.3,
+   "voiced": 0.94,
+   "dur": 2.96,
+   "gap": 0.68,
+   "heard": "Can I not leave her on her own for a bit? She's not going anywhere.",
+   "irl": 0.111,
+   "score": 4.16
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 10.4,
+   "voiced": 0.92,
+   "dur": 2.84,
+   "gap": 0.679,
+   "heard": "Can I not leave her on her own for a bit? She's not going anywhere.",
+   "irl": 0.114,
+   "score": 4.093
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 8.2,
+   "voiced": 0.93,
+   "dur": 2.86,
+   "gap": 0.64,
+   "heard": "Can I not leave her on her own for a bit? She's not going anywhere.",
+   "irl": 0.133,
+   "score": 3.949
+  }
+ ],
+ "o05": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 10.0,
+   "voiced": 0.98,
+   "dur": 3.12,
+   "gap": 0.9,
+   "heard": "You never leave them on their own the first night, Nana always said.",
+   "irl": 0.427,
+   "score": 4.437
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.0,
+   "voiced": 0.92,
+   "dur": 3.36,
+   "gap": 0.6,
+   "heard": "You never leave them on their own the first night. Nana always said.",
+   "irl": 0.406,
+   "score": 4.181
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 6.8,
+   "voiced": 0.92,
+   "dur": 3.1,
+   "gap": 0.52,
+   "heard": "You never leave them on their own the first night, Nana always said.",
+   "irl": 0.431,
+   "score": 4.166
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.2,
+   "voiced": 0.93,
+   "dur": 3.24,
+   "gap": 0.54,
+   "heard": "You never leave them on their own the first night. Nana always said.",
+   "irl": 0.446,
+   "score": 4.115
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 5.3,
+   "voiced": 0.89,
+   "dur": 3.54,
+   "gap": 0.56,
+   "heard": "You never leave them on their own the first night. Nana always said.",
+   "irl": 0.383,
+   "score": 4.041
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 5.0,
+   "voiced": 0.9,
+   "dur": 2.94,
+   "gap": 0.76,
+   "heard": "You never leave them on their own the first night, Nana always said.",
+   "irl": 0.388,
+   "score": 4.018
+  }
+ ],
+ "c06": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 12.3,
+   "voiced": 0.88,
+   "dur": 0.44,
+   "gap": 0.56,
+   "heard": "Said what?",
+   "irl": 0.246,
+   "score": 4.492
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 11.7,
+   "voiced": 0.84,
+   "dur": 0.48,
+   "gap": 0.76,
+   "heard": "Said what?",
+   "irl": 0.258,
+   "score": 4.49
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 11.7,
+   "voiced": 0.82,
+   "dur": 0.48,
+   "gap": 0.68,
+   "heard": "Said what?",
+   "irl": 0.171,
+   "score": 4.313
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 10.0,
+   "voiced": 0.82,
+   "dur": 0.44,
+   "gap": 0.64,
+   "heard": "Said what?",
+   "irl": 0.111,
+   "score": 4.052
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 8.6,
+   "voiced": 0.92,
+   "dur": 0.5,
+   "gap": 0.52,
+   "heard": "Said what?",
+   "irl": 0.114,
+   "score": 3.943
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 6.2,
+   "voiced": 0.91,
+   "dur": 0.46,
+   "gap": 0.56,
+   "heard": "Said what?",
+   "irl": 0.133,
+   "score": 3.784
+  }
+ ],
+ "o06": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 8.7,
+   "voiced": 0.87,
+   "dur": 1.6,
+   "gap": 1.02,
+   "heard": "That something comes and swaps them.",
+   "irl": 0.427,
+   "score": 4.329
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.2,
+   "voiced": 0.91,
+   "dur": 1.58,
+   "gap": 0.62,
+   "heard": "That something comes and swaps them.",
+   "irl": 0.406,
+   "score": 4.202
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 7.0,
+   "voiced": 0.9,
+   "dur": 1.5,
+   "gap": 0.66,
+   "heard": "That something comes and swaps them.",
+   "irl": 0.388,
+   "score": 4.181
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 6.2,
+   "voiced": 0.9,
+   "dur": 1.6,
+   "gap": 0.9,
+   "heard": "That something comes and swaps them.",
+   "irl": 0.383,
+   "score": 4.119
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 6.1,
+   "voiced": 0.92,
+   "dur": 1.7,
+   "gap": 0.54,
+   "heard": "That something comes and swaps them.",
+   "irl": 0.431,
+   "score": 4.11
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.1,
+   "voiced": 0.88,
+   "dur": 1.62,
+   "gap": 0.62,
+   "heard": "That something comes and swaps them.",
+   "irl": 0.446,
+   "score": 4.109
+  }
+ ],
+ "c07": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 11.2,
+   "voiced": 0.71,
+   "dur": 1.02,
+   "gap": 0.92,
+   "heard": "Swaps them for what?",
+   "irl": 0.258,
+   "score": 4.446
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 9.9,
+   "voiced": 0.83,
+   "dur": 1.06,
+   "gap": 0.48,
+   "heard": "Swaps them for what?",
+   "irl": 0.246,
+   "score": 4.314
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 11.2,
+   "voiced": 0.8,
+   "dur": 0.94,
+   "gap": 0.7,
+   "heard": "Swaps them for what?",
+   "irl": 0.111,
+   "score": 4.157
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 9.8,
+   "voiced": 0.79,
+   "dur": 0.96,
+   "gap": 0.66,
+   "heard": "Swaps them for what?",
+   "irl": 0.133,
+   "score": 4.082
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.2,
+   "voiced": 0.8,
+   "dur": 0.94,
+   "gap": 0.54,
+   "heard": "Swaps them for what?",
+   "irl": 0.171,
+   "score": 4.024
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 8.2,
+   "voiced": 0.89,
+   "dur": 0.96,
+   "gap": 0.6,
+   "heard": "Swaps them for what?",
+   "irl": 0.114,
+   "score": 3.91
+  }
+ ],
+ "o07": [
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 13.1,
+   "voiced": 0.95,
+   "dur": 1.56,
+   "gap": 0.76,
+   "heard": "I don't know, Connor. I was nine.",
+   "irl": 0.446,
+   "score": 4.6
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 11.6,
+   "voiced": 0.92,
+   "dur": 1.7,
+   "gap": 0.38,
+   "heard": "I don't know, Connor. I was nine.",
+   "irl": 0.406,
+   "score": 4.566
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 11.4,
+   "voiced": 0.95,
+   "dur": 1.94,
+   "gap": 1.02,
+   "heard": "I don't know, Connor. I was nine.",
+   "irl": 0.427,
+   "score": 4.546
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 10.4,
+   "voiced": 0.95,
+   "dur": 1.66,
+   "gap": 0.76,
+   "heard": "I don't know, Connor. I was nine.",
+   "irl": 0.383,
+   "score": 4.463
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 9.7,
+   "voiced": 0.96,
+   "dur": 1.6,
+   "gap": 0.74,
+   "heard": "I don't know, Connor. I was nine.",
+   "irl": 0.388,
+   "score": 4.406
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 8.1,
+   "voiced": 0.95,
+   "dur": 1.66,
+   "gap": 0.62,
+   "heard": "I don't know, Connor. I was nine.",
+   "irl": 0.431,
+   "score": 4.275
+  }
+ ],
+ "c08": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 10.5,
+   "voiced": 1.0,
+   "dur": 1.84,
+   "gap": 0.48,
+   "heard": "And the window? I'm freezing in here.",
+   "irl": 0.246,
+   "score": 4.364
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 11.6,
+   "voiced": 0.99,
+   "dur": 2.02,
+   "gap": 0.58,
+   "heard": "And the window? I'm freezing in here.",
+   "irl": 0.171,
+   "score": 4.307
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 8.9,
+   "voiced": 0.98,
+   "dur": 1.96,
+   "gap": 0.84,
+   "heard": "And the window? I'm freezing in here.",
+   "irl": 0.258,
+   "score": 4.255
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 11.5,
+   "voiced": 0.99,
+   "dur": 2.18,
+   "gap": 0.58,
+   "heard": "And the window? I'm freezing in here.",
+   "irl": 0.111,
+   "score": 4.178
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 9.7,
+   "voiced": 0.99,
+   "dur": 2.0,
+   "gap": 0.68,
+   "heard": "And the window? I'm freezing in here.",
+   "irl": 0.133,
+   "score": 4.078
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 9.4,
+   "voiced": 0.97,
+   "dur": 2.16,
+   "gap": 0.52,
+   "heard": "And the window? I'm freezing in here.",
+   "irl": 0.114,
+   "score": 4.013
+  }
+ ],
+ "o08": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 8.5,
+   "voiced": 0.91,
+   "dur": 2.3,
+   "gap": 0.88,
+   "heard": "It stays open to let her soul out.",
+   "irl": 0.427,
+   "score": 4.31
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 8.0,
+   "voiced": 0.88,
+   "dur": 2.24,
+   "gap": 0.56,
+   "heard": "It stays open to let her soul out.",
+   "irl": 0.431,
+   "score": 4.265
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 7.2,
+   "voiced": 0.9,
+   "dur": 2.58,
+   "gap": 0.74,
+   "heard": "It stays open to let her soul out.",
+   "irl": 0.383,
+   "score": 4.203
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 7.0,
+   "voiced": 0.87,
+   "dur": 2.1,
+   "gap": 0.6,
+   "heard": "It stays open to let her soul out.",
+   "irl": 0.388,
+   "score": 4.185
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.87,
+   "dur": 2.26,
+   "gap": 0.56,
+   "heard": "It stays open to let her soul out.",
+   "irl": 0.406,
+   "score": 4.177
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 5.4,
+   "voiced": 0.89,
+   "dur": 2.22,
+   "gap": 0.64,
+   "heard": "It stays open to let her soul out.",
+   "irl": 0.446,
+   "score": 4.052
+  }
+ ],
+ "c09": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.81,
+   "dur": 1.32,
+   "gap": 0.66,
+   "heard": "Grand. I'll freeze, so.",
+   "irl": 0.258,
+   "score": 4.092
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 4.9,
+   "voiced": 0.82,
+   "dur": 1.34,
+   "gap": 0.88,
+   "heard": "Grand. I'll freeze so.",
+   "irl": 0.246,
+   "score": 3.899
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 5.5,
+   "voiced": 0.85,
+   "dur": 1.36,
+   "gap": 0.86,
+   "heard": "Grand. I'll freeze, so.",
+   "irl": 0.171,
+   "score": 3.796
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.1,
+   "voiced": 0.89,
+   "dur": 1.24,
+   "gap": 0.72,
+   "heard": "Grand. I'll freeze so.",
+   "irl": 0.114,
+   "score": 3.739
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.3,
+   "voiced": 0.79,
+   "dur": 1.36,
+   "gap": 0.6,
+   "heard": "Grand. I'll freeze so.",
+   "irl": 0.133,
+   "score": 3.709
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 5.0,
+   "voiced": 0.83,
+   "dur": 1.4,
+   "gap": 0.8,
+   "heard": "Grand. I'll freeze so.",
+   "irl": 0.111,
+   "score": 3.637
+  }
+ ],
+ "c10": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 8.7,
+   "voiced": 0.9,
+   "dur": 0.68,
+   "gap": 0.5,
+   "heard": "I need the toilet.",
+   "irl": 0.246,
+   "score": 4.216
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.84,
+   "dur": 0.72,
+   "gap": 0.8,
+   "heard": "I need the toilet.",
+   "irl": 0.258,
+   "score": 4.092
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 7.2,
+   "voiced": 0.9,
+   "dur": 0.68,
+   "gap": 0.6,
+   "heard": "I need the toilet.",
+   "irl": 0.111,
+   "score": 3.818
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 5.6,
+   "voiced": 0.9,
+   "dur": 0.66,
+   "gap": 0.54,
+   "heard": "I need the toilet.",
+   "irl": 0.171,
+   "score": 3.805
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 4.1,
+   "voiced": 0.87,
+   "dur": 0.72,
+   "gap": 0.58,
+   "heard": "I need the toilet.",
+   "irl": 0.133,
+   "score": 3.607
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 3.6,
+   "voiced": 0.88,
+   "dur": 0.7,
+   "gap": 0.52,
+   "heard": "I need the toilet.",
+   "irl": 0.114,
+   "score": 3.527
+  }
+ ],
+ "o09": [
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 11.2,
+   "voiced": 0.69,
+   "dur": 0.48,
+   "gap": 0.48,
+   "heard": "Hold it.",
+   "irl": 0.388,
+   "score": 4.534
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 10.7,
+   "voiced": 0.67,
+   "dur": 0.54,
+   "gap": 0.52,
+   "heard": "Hold it.",
+   "irl": 0.427,
+   "score": 4.49
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.3,
+   "voiced": 0.73,
+   "dur": 0.54,
+   "gap": 0.4,
+   "heard": "Hold it.",
+   "irl": 0.406,
+   "score": 4.212
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 5.3,
+   "voiced": 0.66,
+   "dur": 0.54,
+   "gap": 0.76,
+   "heard": "Hold it.",
+   "irl": 0.383,
+   "score": 4.042
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 5.1,
+   "voiced": 0.73,
+   "dur": 0.5,
+   "gap": 0.6,
+   "heard": "Hold it.",
+   "irl": 0.446,
+   "score": 4.022
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 4.2,
+   "voiced": 0.75,
+   "dur": 0.52,
+   "gap": 0.46,
+   "heard": "Hold it.",
+   "irl": 0.431,
+   "score": 3.952
+  }
+ ],
+ "c11": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 11.3,
+   "voiced": 0.78,
+   "dur": 2.66,
+   "gap": 0.7,
+   "heard": "I can't hold it. Two minutes, she'll be grand.",
+   "irl": 0.258,
+   "score": 4.456
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 11.0,
+   "voiced": 0.83,
+   "dur": 2.78,
+   "gap": 0.6,
+   "heard": "I can't hold it. Two minutes. She'll be grand.",
+   "irl": 0.246,
+   "score": 4.408
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 14.8,
+   "voiced": 0.8,
+   "dur": 2.66,
+   "gap": 0.58,
+   "heard": "I can't hold it. Two minutes. She'll be grand.",
+   "irl": 0.171,
+   "score": 4.342
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 13.3,
+   "voiced": 0.87,
+   "dur": 2.52,
+   "gap": 0.52,
+   "heard": "I can't hold it. Two minutes. She'll be grand.",
+   "irl": 0.114,
+   "score": 4.228
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 14.3,
+   "voiced": 0.88,
+   "dur": 2.7,
+   "gap": 0.66,
+   "heard": "I can't hold it. Two minutes. She'll be grand.",
+   "irl": 0.111,
+   "score": 4.222
+  },
+  {
+   "take": "R0",
+   "acc": 0.89,
+   "spread": 11.6,
+   "voiced": 0.79,
+   "dur": 2.52,
+   "gap": 0.58,
+   "heard": "I can't hold it. Two minutes. Should be grand.",
+   "irl": 0.133,
+   "score": 3.902
+  }
+ ],
+ "o10": [
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 15.5,
+   "voiced": 0.93,
+   "dur": 0.52,
+   "gap": 1.22,
+   "heard": "Connor!",
+   "irl": 0.383,
+   "score": 4.6
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 12.2,
+   "voiced": 0.98,
+   "dur": 0.48,
+   "gap": 1.28,
+   "heard": "Connor!",
+   "irl": 0.406,
+   "score": 4.6
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 8.0,
+   "voiced": 0.98,
+   "dur": 0.48,
+   "gap": 1.26,
+   "heard": "Connor!",
+   "irl": 0.431,
+   "score": 4.267
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.5,
+   "voiced": 0.95,
+   "dur": 0.44,
+   "gap": 1.36,
+   "heard": "Connor!",
+   "irl": 0.446,
+   "score": 4.143
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 4.4,
+   "voiced": 0.92,
+   "dur": 0.46,
+   "gap": 1.2,
+   "heard": "Connor!",
+   "irl": 0.388,
+   "score": 3.964
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 4.1,
+   "voiced": 0.98,
+   "dur": 0.46,
+   "gap": 1.419,
+   "heard": "Connor!",
+   "irl": 0.427,
+   "score": 3.94
+  }
+ ],
+ "o11": [
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 9.9,
+   "voiced": 0.95,
+   "dur": 1.8,
+   "gap": 0.78,
+   "heard": "Connor, is that you?",
+   "irl": 0.446,
+   "score": 4.423
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.8,
+   "voiced": 0.88,
+   "dur": 1.9,
+   "gap": 0.94,
+   "heard": "Connor, is that you?",
+   "irl": 0.383,
+   "score": 4.337
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 7.8,
+   "voiced": 0.93,
+   "dur": 1.72,
+   "gap": 0.94,
+   "heard": "Connor, is that you?",
+   "irl": 0.431,
+   "score": 4.251
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 6.8,
+   "voiced": 0.81,
+   "dur": 1.4,
+   "gap": 0.6,
+   "heard": "Connor, is that you?",
+   "irl": 0.406,
+   "score": 4.165
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.1,
+   "voiced": 0.86,
+   "dur": 1.62,
+   "gap": 0.86,
+   "heard": "Connor, is that you?",
+   "irl": 0.388,
+   "score": 4.108
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 5.5,
+   "voiced": 0.89,
+   "dur": 1.76,
+   "gap": 1.08,
+   "heard": "Connor, is that you?",
+   "irl": 0.427,
+   "score": 4.058
+  }
+ ],
+ "c12": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 13.5,
+   "voiced": 0.84,
+   "dur": 0.84,
+   "gap": 0.94,
+   "heard": "Who shut the window?",
+   "irl": 0.258,
+   "score": 4.516
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 12.5,
+   "voiced": 0.82,
+   "dur": 0.8,
+   "gap": 0.56,
+   "heard": "Who shut the window?",
+   "irl": 0.246,
+   "score": 4.492
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 15.4,
+   "voiced": 0.85,
+   "dur": 0.74,
+   "gap": 0.82,
+   "heard": "Who shut the window?",
+   "irl": 0.171,
+   "score": 4.342
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 13.8,
+   "voiced": 0.81,
+   "dur": 0.78,
+   "gap": 0.96,
+   "heard": "Who shut the window?",
+   "irl": 0.133,
+   "score": 4.266
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 12.6,
+   "voiced": 0.82,
+   "dur": 0.8,
+   "gap": 0.64,
+   "heard": "Who shut the window?",
+   "irl": 0.114,
+   "score": 4.228
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 12.6,
+   "voiced": 0.81,
+   "dur": 0.74,
+   "gap": 0.84,
+   "heard": "Who shut the window?",
+   "irl": 0.111,
+   "score": 4.222
+  }
+ ],
+ "o12": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 10.8,
+   "voiced": 0.93,
+   "dur": 0.92,
+   "gap": 0.58,
+   "heard": "I thought that was you.",
+   "irl": 0.406,
+   "score": 4.501
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.7,
+   "voiced": 0.97,
+   "dur": 0.88,
+   "gap": 0.78,
+   "heard": "I thought that was you.",
+   "irl": 0.383,
+   "score": 4.325
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 8.1,
+   "voiced": 0.88,
+   "dur": 0.82,
+   "gap": 0.58,
+   "heard": "I thought that was you.",
+   "irl": 0.431,
+   "score": 4.275
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 7.6,
+   "voiced": 0.84,
+   "dur": 0.9,
+   "gap": 0.94,
+   "heard": "I thought that was you.",
+   "irl": 0.427,
+   "score": 4.231
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.86,
+   "dur": 0.8,
+   "gap": 0.78,
+   "heard": "I thought that was you.",
+   "irl": 0.446,
+   "score": 4.175
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 5.9,
+   "voiced": 0.81,
+   "dur": 0.88,
+   "gap": 0.66,
+   "heard": "I thought that was you.",
+   "irl": 0.388,
+   "score": 4.095
+  }
+ ],
+ "c13": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.0,
+   "voiced": 0.81,
+   "dur": 0.82,
+   "gap": 0.6,
+   "heard": "I was in the jacks.",
+   "irl": 0.246,
+   "score": 4.076
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.5,
+   "voiced": 0.86,
+   "dur": 0.84,
+   "gap": 0.96,
+   "heard": "I was in the jacks.",
+   "irl": 0.258,
+   "score": 4.054
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 7.5,
+   "voiced": 0.87,
+   "dur": 0.78,
+   "gap": 0.76,
+   "heard": "I was in the jacks.",
+   "irl": 0.171,
+   "score": 3.965
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 7.1,
+   "voiced": 0.87,
+   "dur": 0.84,
+   "gap": 0.599,
+   "heard": "I was in the jacks.",
+   "irl": 0.114,
+   "score": 3.818
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.8,
+   "voiced": 0.89,
+   "dur": 0.82,
+   "gap": 0.84,
+   "heard": "I was in the jacks.",
+   "irl": 0.111,
+   "score": 3.793
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.0,
+   "voiced": 0.9,
+   "dur": 0.82,
+   "gap": 0.64,
+   "heard": "I was in the jacks.",
+   "irl": 0.133,
+   "score": 3.686
+  }
+ ],
+ "o13": [
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 10.8,
+   "voiced": 0.92,
+   "dur": 3.66,
+   "gap": 0.66,
+   "heard": "The cords are gone on it. It's always dropping. Open it again.",
+   "irl": 0.446,
+   "score": 4.503
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 10.7,
+   "voiced": 0.89,
+   "dur": 3.72,
+   "gap": 0.52,
+   "heard": "The cords are gone on it. It's always dropping. Open it again.",
+   "irl": 0.406,
+   "score": 4.488
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 9.9,
+   "voiced": 0.93,
+   "dur": 3.6,
+   "gap": 0.78,
+   "heard": "The cords are gone on it. It's always dropping. Open it again.",
+   "irl": 0.427,
+   "score": 4.425
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 9.8,
+   "voiced": 0.89,
+   "dur": 3.32,
+   "gap": 0.7,
+   "heard": "The cords are gone on it. It's always dropping. Open it again.",
+   "irl": 0.388,
+   "score": 4.419
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.6,
+   "voiced": 0.92,
+   "dur": 3.96,
+   "gap": 0.9,
+   "heard": "The cords are gone on it. It's always dropping. Open it again.",
+   "irl": 0.383,
+   "score": 4.321
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 8.6,
+   "voiced": 0.9,
+   "dur": 3.26,
+   "gap": 0.62,
+   "heard": "The cords are gone on it. It's always dropping. Open it again.",
+   "irl": 0.431,
+   "score": 4.314
+  }
+ ],
+ "c14": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 8.1,
+   "voiced": 0.82,
+   "dur": 1.44,
+   "gap": 0.52,
+   "heard": "Orla, the clock's going.",
+   "irl": 0.246,
+   "score": 4.166
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 7.3,
+   "voiced": 0.87,
+   "dur": 1.76,
+   "gap": 0.92,
+   "heard": "Orla, the clock's going.",
+   "irl": 0.258,
+   "score": 4.126
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 10.3,
+   "voiced": 0.85,
+   "dur": 1.44,
+   "gap": 0.54,
+   "heard": "Orla, the clock's going.",
+   "irl": 0.114,
+   "score": 4.085
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.1,
+   "voiced": 0.84,
+   "dur": 1.64,
+   "gap": 0.7,
+   "heard": "Orla, the clock's going.",
+   "irl": 0.171,
+   "score": 4.02
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 7.9,
+   "voiced": 0.87,
+   "dur": 1.72,
+   "gap": 0.66,
+   "heard": "Orla, the clock's going.",
+   "irl": 0.133,
+   "score": 3.923
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 8.1,
+   "voiced": 0.79,
+   "dur": 1.58,
+   "gap": 0.74,
+   "heard": "Orla, the clock's going.",
+   "irl": 0.111,
+   "score": 3.898
+  }
+ ],
+ "o14": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 11.3,
+   "voiced": 0.83,
+   "dur": 0.68,
+   "gap": 0.92,
+   "heard": "It can't be.",
+   "irl": 0.427,
+   "score": 4.544
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 9.3,
+   "voiced": 0.9,
+   "dur": 0.7,
+   "gap": 0.6,
+   "heard": "It can't be.",
+   "irl": 0.383,
+   "score": 4.375
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.2,
+   "voiced": 0.76,
+   "dur": 0.66,
+   "gap": 0.28,
+   "heard": "It can't be.",
+   "irl": 0.406,
+   "score": 4.197
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 5.9,
+   "voiced": 0.83,
+   "dur": 0.7,
+   "gap": 0.46,
+   "heard": "It can't be.",
+   "irl": 0.388,
+   "score": 4.092
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 5.4,
+   "voiced": 0.8,
+   "dur": 0.68,
+   "gap": 0.54,
+   "heard": "It can't be.",
+   "irl": 0.446,
+   "score": 4.05
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.0,
+   "voiced": 0.76,
+   "dur": 0.66,
+   "gap": 0.4,
+   "heard": "It can't be.",
+   "irl": 0.431,
+   "score": 4.02
+  }
+ ],
+ "c15": [
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 12.2,
+   "voiced": 0.89,
+   "dur": 0.58,
+   "gap": 1.2,
+   "heard": "It's going.",
+   "irl": 0.171,
+   "score": 4.342
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 9.9,
+   "voiced": 0.88,
+   "dur": 0.58,
+   "gap": 0.76,
+   "heard": "It's going.",
+   "irl": 0.246,
+   "score": 4.314
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 12.4,
+   "voiced": 0.92,
+   "dur": 0.6,
+   "gap": 0.6,
+   "heard": "It's going.",
+   "irl": 0.133,
+   "score": 4.266
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 8.8,
+   "voiced": 0.9,
+   "dur": 0.58,
+   "gap": 1.1,
+   "heard": "It's going.",
+   "irl": 0.258,
+   "score": 4.248
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 10.6,
+   "voiced": 0.91,
+   "dur": 0.56,
+   "gap": 0.82,
+   "heard": "It's going.",
+   "irl": 0.114,
+   "score": 4.115
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 10.2,
+   "voiced": 0.89,
+   "dur": 0.58,
+   "gap": 0.92,
+   "heard": "It's going.",
+   "irl": 0.111,
+   "score": 4.075
+  }
+ ],
+ "c16": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.8,
+   "voiced": 0.6,
+   "dur": 0.76,
+   "gap": 0.56,
+   "heard": "That's her beads.",
+   "irl": 0.246,
+   "score": 3.892
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.4,
+   "voiced": 0.65,
+   "dur": 0.88,
+   "gap": 0.98,
+   "heard": "That's her beads.",
+   "irl": 0.258,
+   "score": 3.869
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 3.7,
+   "voiced": 0.55,
+   "dur": 0.82,
+   "gap": 0.68,
+   "heard": "That's her beads.",
+   "irl": 0.171,
+   "score": 3.791
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 6.1,
+   "voiced": 0.58,
+   "dur": 0.86,
+   "gap": 0.56,
+   "heard": "That's her beads.",
+   "irl": 0.133,
+   "score": 3.684
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 4.6,
+   "voiced": 0.62,
+   "dur": 0.82,
+   "gap": 0.58,
+   "heard": "That's her beads.",
+   "irl": 0.114,
+   "score": 3.605
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 3.4,
+   "voiced": 0.66,
+   "dur": 0.88,
+   "gap": 0.72,
+   "heard": "That's her beads.",
+   "irl": 0.111,
+   "score": 3.563
+  }
+ ],
+ "o15": [
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 13.0,
+   "voiced": 0.64,
+   "dur": 0.3,
+   "gap": 0.52,
+   "heard": "What?",
+   "irl": 0.431,
+   "score": 4.6
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 11.3,
+   "voiced": 0.68,
+   "dur": 0.32,
+   "gap": 0.92,
+   "heard": "What?",
+   "irl": 0.446,
+   "score": 4.538
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 10.6,
+   "voiced": 0.59,
+   "dur": 0.28,
+   "gap": 0.8,
+   "heard": "What?",
+   "irl": 0.388,
+   "score": 4.485
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 9.8,
+   "voiced": 0.45,
+   "dur": 0.32,
+   "gap": 0.92,
+   "heard": "What?",
+   "irl": 0.427,
+   "score": 4.42
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.0,
+   "voiced": 0.48,
+   "dur": 0.3,
+   "gap": 0.86,
+   "heard": "What?",
+   "irl": 0.383,
+   "score": 4.266
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.6,
+   "voiced": 0.5,
+   "dur": 0.28,
+   "gap": 0.42,
+   "heard": "What?",
+   "irl": 0.406,
+   "score": 4.233
+  }
+ ],
+ "c17": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 7.3,
+   "voiced": 0.86,
+   "dur": 3.0,
+   "gap": 1.08,
+   "heard": "Her rosary, in her hands. I can hear it.",
+   "irl": 0.258,
+   "score": 3.66
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 8.6,
+   "voiced": 0.86,
+   "dur": 2.54,
+   "gap": 0.56,
+   "heard": "Her rosary, in her hands. I can hear it.",
+   "irl": 0.246,
+   "score": 3.628
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 5.8,
+   "voiced": 0.85,
+   "dur": 2.78,
+   "gap": 1.04,
+   "heard": "Her rosary, in her hands. I can hear it.",
+   "irl": 0.171,
+   "score": 3.492
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 7.8,
+   "voiced": 0.79,
+   "dur": 2.86,
+   "gap": 0.92,
+   "heard": "Her rosary, in her hands. I can hear it.",
+   "irl": 0.133,
+   "score": 3.48
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.82,
+   "dur": 2.92,
+   "gap": 0.68,
+   "heard": "Her rosary, in her hands. I can hear it.",
+   "irl": 0.114,
+   "score": 3.405
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 4.9,
+   "voiced": 0.84,
+   "dur": 3.38,
+   "gap": 0.92,
+   "heard": "Her rosary, in her hands. I can hear it.",
+   "irl": 0.111,
+   "score": 3.386
+  }
+ ],
+ "o16": [
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 19.1,
+   "voiced": 0.79,
+   "dur": 0.48,
+   "gap": 0.82,
+   "heard": "Look at her.",
+   "irl": 0.446,
+   "score": 4.6
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 11.8,
+   "voiced": 0.73,
+   "dur": 0.48,
+   "gap": 0.56,
+   "heard": "Look at her.",
+   "irl": 0.406,
+   "score": 4.579
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 11.1,
+   "voiced": 0.78,
+   "dur": 0.48,
+   "gap": 1.02,
+   "heard": "Look at her.",
+   "irl": 0.427,
+   "score": 4.526
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 10.8,
+   "voiced": 0.81,
+   "dur": 0.46,
+   "gap": 0.78,
+   "heard": "Look at her.",
+   "irl": 0.388,
+   "score": 4.503
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 6.6,
+   "voiced": 0.82,
+   "dur": 0.46,
+   "gap": 1.22,
+   "heard": "Look at her.",
+   "irl": 0.383,
+   "score": 4.146
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.2,
+   "voiced": 0.8,
+   "dur": 0.44,
+   "gap": 0.9,
+   "heard": "Look at her.",
+   "irl": 0.431,
+   "score": 4.033
+  }
+ ],
+ "c18": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 4.1,
+   "voiced": 0.86,
+   "dur": 2.66,
+   "gap": 1.26,
+   "heard": "I'm at the window. I'm not turning round.",
+   "irl": 0.258,
+   "score": 3.655
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 4.5,
+   "voiced": 0.86,
+   "dur": 2.36,
+   "gap": 0.56,
+   "heard": "I'm at the window. I'm not turning round.",
+   "irl": 0.246,
+   "score": 3.633
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 4.6,
+   "voiced": 0.86,
+   "dur": 2.52,
+   "gap": 0.82,
+   "heard": "I'm at the window. I'm not turning round.",
+   "irl": 0.171,
+   "score": 3.484
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 3.9,
+   "voiced": 0.9,
+   "dur": 2.22,
+   "gap": 0.72,
+   "heard": "I'm at the window. I'm not turning round.",
+   "irl": 0.133,
+   "score": 3.371
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 5.2,
+   "voiced": 0.9,
+   "dur": 2.28,
+   "gap": 0.76,
+   "heard": "I'm at the window. I'm not turning round.",
+   "irl": 0.114,
+   "score": 3.325
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 4.0,
+   "voiced": 0.9,
+   "dur": 2.54,
+   "gap": 0.86,
+   "heard": "I'm at the window. I'm not turning round.",
+   "irl": 0.111,
+   "score": 3.318
+  }
+ ],
+ "o17": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 9.1,
+   "voiced": 0.97,
+   "dur": 1.92,
+   "gap": 0.48,
+   "heard": "Connor, come in here to me now.",
+   "irl": 0.406,
+   "score": 4.356
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 8.5,
+   "voiced": 0.97,
+   "dur": 2.4,
+   "gap": 0.66,
+   "heard": "Connor, come in here to me now.",
+   "irl": 0.446,
+   "score": 4.306
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.4,
+   "voiced": 0.96,
+   "dur": 2.26,
+   "gap": 0.72,
+   "heard": "Connor, come in here to me now.",
+   "irl": 0.383,
+   "score": 4.304
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 8.0,
+   "voiced": 0.96,
+   "dur": 1.92,
+   "gap": 0.66,
+   "heard": "Connor, come in here to me now.",
+   "irl": 0.388,
+   "score": 4.268
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 7.6,
+   "voiced": 0.96,
+   "dur": 2.04,
+   "gap": 1.0,
+   "heard": "Connor, come in here to me now.",
+   "irl": 0.427,
+   "score": 4.23
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 4.7,
+   "voiced": 0.94,
+   "dur": 2.42,
+   "gap": 0.66,
+   "heard": "Connor, come in here to me now.",
+   "irl": 0.431,
+   "score": 3.995
+  }
+ ],
+ "c19": [
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.6,
+   "voiced": 0.91,
+   "dur": 1.3,
+   "gap": 0.98,
+   "heard": "I can't leave her on her own.",
+   "irl": 0.258,
+   "score": 3.603
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.0,
+   "voiced": 0.91,
+   "dur": 1.42,
+   "gap": 0.32,
+   "heard": "I can't leave her on her own.",
+   "irl": 0.246,
+   "score": 3.582
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 8.2,
+   "voiced": 0.85,
+   "dur": 1.36,
+   "gap": 0.52,
+   "heard": "I can't leave her on her own.",
+   "irl": 0.171,
+   "score": 3.488
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.7,
+   "voiced": 0.91,
+   "dur": 1.22,
+   "gap": 0.64,
+   "heard": "I can't leave her on her own.",
+   "irl": 0.133,
+   "score": 3.359
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 7.1,
+   "voiced": 0.9,
+   "dur": 1.44,
+   "gap": 0.86,
+   "heard": "I can't leave her on her own.",
+   "irl": 0.111,
+   "score": 3.32
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.8,
+   "voiced": 0.91,
+   "dur": 1.28,
+   "gap": 0.54,
+   "heard": "I can't leave her on her own.",
+   "irl": 0.114,
+   "score": 3.317
+  }
+ ],
+ "o18": [
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 9.9,
+   "voiced": 0.89,
+   "dur": 2.34,
+   "gap": 1.28,
+   "heard": "Connor, she's not on her own.",
+   "irl": 0.383,
+   "score": 4.425
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 9.4,
+   "voiced": 0.83,
+   "dur": 1.76,
+   "gap": 0.84,
+   "heard": "Connor, she's not on her own.",
+   "irl": 0.406,
+   "score": 4.382
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 9.3,
+   "voiced": 0.81,
+   "dur": 2.36,
+   "gap": 1.0,
+   "heard": "Connor, she's not on her own.",
+   "irl": 0.431,
+   "score": 4.376
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.4,
+   "voiced": 0.92,
+   "dur": 2.46,
+   "gap": 1.14,
+   "heard": "Connor, she's not on her own.",
+   "irl": 0.446,
+   "score": 4.136
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.2,
+   "voiced": 0.88,
+   "dur": 1.6,
+   "gap": 0.8,
+   "heard": "Connor, she's not on her own.",
+   "irl": 0.388,
+   "score": 4.114
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 4.6,
+   "voiced": 0.83,
+   "dur": 2.08,
+   "gap": 1.26,
+   "heard": "Connor, she's not on her own.",
+   "irl": 0.427,
+   "score": 3.984
+  }
+ ],
+ "o19": [
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 7.6,
+   "voiced": 1.0,
+   "dur": 0.26,
+   "gap": 0.72,
+   "heard": "Connor,",
+   "irl": 0.383,
+   "score": 4.232
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.5,
+   "voiced": 0.75,
+   "dur": 0.36,
+   "gap": 1.14,
+   "heard": "Connor?",
+   "irl": 0.406,
+   "score": 4.226
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.2,
+   "voiced": 1.0,
+   "dur": 0.34,
+   "gap": 0.78,
+   "heard": "Connor,",
+   "irl": 0.446,
+   "score": 4.119
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 5.6,
+   "voiced": 1.0,
+   "dur": 0.28,
+   "gap": 0.38,
+   "heard": "Connor,",
+   "irl": 0.427,
+   "score": 4.063
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.1,
+   "voiced": 1.0,
+   "dur": 0.32,
+   "gap": 0.66,
+   "heard": "Connor,",
+   "irl": 0.431,
+   "score": 4.027
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 3.9,
+   "voiced": 0.97,
+   "dur": 0.3,
+   "gap": 0.6,
+   "heard": "Connor,",
+   "irl": 0.388,
+   "score": 3.925
+  }
+ ],
+ "o20": [
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 9.0,
+   "voiced": 0.93,
+   "dur": 0.66,
+   "gap": 0.46,
+   "heard": "I'm coming in.",
+   "irl": 0.388,
+   "score": 4.354
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 7.6,
+   "voiced": 0.94,
+   "dur": 0.64,
+   "gap": 0.78,
+   "heard": "I'm coming in.",
+   "irl": 0.406,
+   "score": 4.231
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 7.5,
+   "voiced": 0.91,
+   "dur": 0.56,
+   "gap": 0.6,
+   "heard": "I'm coming in.",
+   "irl": 0.383,
+   "score": 4.228
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.8,
+   "voiced": 0.98,
+   "dur": 0.62,
+   "gap": 0.5,
+   "heard": "I'm coming in.",
+   "irl": 0.427,
+   "score": 4.165
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 6.4,
+   "voiced": 0.92,
+   "dur": 0.64,
+   "gap": 0.74,
+   "heard": "I'm coming in.",
+   "irl": 0.446,
+   "score": 4.136
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 5.9,
+   "voiced": 0.95,
+   "dur": 0.62,
+   "gap": 0.92,
+   "heard": "I'm coming in.",
+   "irl": 0.431,
+   "score": 4.091
+  }
+ ],
+ "o21": [
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 14.2,
+   "voiced": 0.97,
+   "dur": 0.4,
+   "gap": 0.6,
+   "heard": "Connor!",
+   "irl": 0.383,
+   "score": 4.6
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 11.3,
+   "voiced": 0.93,
+   "dur": 0.42,
+   "gap": 0.58,
+   "heard": "Connor!",
+   "irl": 0.388,
+   "score": 4.54
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 11.2,
+   "voiced": 1.0,
+   "dur": 0.36,
+   "gap": 0.48,
+   "heard": "Connor!",
+   "irl": 0.431,
+   "score": 4.535
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 10.5,
+   "voiced": 0.97,
+   "dur": 0.36,
+   "gap": 0.78,
+   "heard": "Connor!",
+   "irl": 0.427,
+   "score": 4.475
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 10.2,
+   "voiced": 0.93,
+   "dur": 0.4,
+   "gap": 0.6,
+   "heard": "Connor!",
+   "irl": 0.446,
+   "score": 4.449
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 8.8,
+   "voiced": 0.9,
+   "dur": 0.38,
+   "gap": 0.5,
+   "heard": "Connor!",
+   "irl": 0.406,
+   "score": 4.332
+  }
+ ],
+ "c20": [
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 4.3,
+   "voiced": 0.85,
+   "dur": 0.66,
+   "gap": 0.68,
+   "heard": "Don't look at her.",
+   "irl": 0.246,
+   "score": 3.644
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 6.0,
+   "voiced": 0.9,
+   "dur": 0.98,
+   "gap": 1.06,
+   "heard": "Don't look at her.",
+   "irl": 0.258,
+   "score": 3.612
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 4.0,
+   "voiced": 0.79,
+   "dur": 0.96,
+   "gap": 0.72,
+   "heard": "Don't look at her.",
+   "irl": 0.171,
+   "score": 3.553
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 4.7,
+   "voiced": 0.84,
+   "dur": 0.98,
+   "gap": 0.76,
+   "heard": "Don't look at her.",
+   "irl": 0.111,
+   "score": 3.378
+  },
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.91,
+   "dur": 0.72,
+   "gap": 0.72,
+   "heard": "Don't look at her.",
+   "irl": 0.133,
+   "score": 3.354
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.91,
+   "dur": 0.6,
+   "gap": 0.72,
+   "heard": "Don't look at her.",
+   "irl": 0.114,
+   "score": 3.321
+  }
+ ],
+ "o22": [
+  {
+   "take": "R0",
+   "acc": 1.0,
+   "spread": 6.6,
+   "voiced": 0.85,
+   "dur": 1.02,
+   "gap": 0.66,
+   "heard": "That's not Nana.",
+   "irl": 0.431,
+   "score": 3.752
+  },
+  {
+   "take": "Q0",
+   "acc": 1.0,
+   "spread": 5.8,
+   "voiced": 0.87,
+   "dur": 1.12,
+   "gap": 0.58,
+   "heard": "That's not Nana.",
+   "irl": 0.383,
+   "score": 3.731
+  },
+  {
+   "take": "Q1",
+   "acc": 1.0,
+   "spread": 4.8,
+   "voiced": 0.9,
+   "dur": 0.86,
+   "gap": 0.58,
+   "heard": "That's not Nana.",
+   "irl": 0.388,
+   "score": 3.702
+  },
+  {
+   "take": "R1",
+   "acc": 1.0,
+   "spread": 8.8,
+   "voiced": 0.9,
+   "dur": 1.22,
+   "gap": 0.74,
+   "heard": "That's not Nana.",
+   "irl": 0.427,
+   "score": 3.696
+  },
+  {
+   "take": "R3",
+   "acc": 1.0,
+   "spread": 6.9,
+   "voiced": 0.91,
+   "dur": 0.9,
+   "gap": 0.52,
+   "heard": "That's not Nana.",
+   "irl": 0.406,
+   "score": 3.694
+  },
+  {
+   "take": "R2",
+   "acc": 1.0,
+   "spread": 3.8,
+   "voiced": 0.91,
+   "dur": 1.06,
+   "gap": 0.76,
+   "heard": "That's not Nana.",
+   "irl": 0.446,
+   "score": 3.69
+  }
+ ]
+}

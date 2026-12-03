@@ -1,0 +1,455 @@
+{
+ "total": 130.486,
+ "cut": 128.486,
+ "tick": 76.451,
+ "talk": [
+  [
+   2.326,
+   3.859
+  ],
+  [
+   5.605,
+   7.368
+  ],
+  [
+   9.954,
+   11.557
+  ],
+  [
+   14.993,
+   18.276
+  ],
+  [
+   21.972,
+   25.515
+  ],
+  [
+   26.961,
+   28.984
+  ],
+  [
+   31.01,
+   32.993
+  ],
+  [
+   35.839,
+   38.372
+  ],
+  [
+   42.615,
+   43.518
+  ],
+  [
+   47.464,
+   48.407
+  ],
+  [
+   58.414,
+   60.637
+  ],
+  [
+   66.663,
+   68.006
+  ],
+  [
+   69.832,
+   72.205
+  ],
+  [
+   81.227,
+   82.33
+  ],
+  [
+   89.232,
+   89.955
+  ],
+  [
+   94.241,
+   95.144
+  ],
+  [
+   99.17,
+   101.513
+  ],
+  [
+   104.309,
+   107.072
+  ],
+  [
+   111.202,
+   111.885
+  ],
+  [
+   113.815,
+   114.898
+  ]
+ ],
+ "events": [
+  {
+   "id": "c01",
+   "who": "CONOR",
+   "start": 0.9,
+   "end": 2.026,
+   "via": "monitor"
+  },
+  {
+   "id": "o01",
+   "who": "ORLA",
+   "start": 2.446,
+   "end": 3.809,
+   "via": "kitchen"
+  },
+  {
+   "id": "c02",
+   "who": "CONOR",
+   "start": 4.229,
+   "end": 5.305,
+   "via": "monitor"
+  },
+  {
+   "id": "o02",
+   "who": "ORLA",
+   "start": 5.725,
+   "end": 7.318,
+   "via": "kitchen"
+  },
+  {
+   "id": "c03",
+   "who": "CONOR",
+   "start": 7.698,
+   "end": 9.654,
+   "via": "monitor"
+  },
+  {
+   "id": "o03",
+   "who": "ORLA",
+   "start": 10.074,
+   "end": 11.507,
+   "via": "kitchen"
+  },
+  {
+   "id": "c04",
+   "who": "CONOR",
+   "start": 11.927,
+   "end": 14.693,
+   "via": "monitor"
+  },
+  {
+   "id": "o04",
+   "who": "ORLA",
+   "start": 15.113,
+   "end": 18.226,
+   "via": "kitchen"
+  },
+  {
+   "id": "bead_drip",
+   "who": "SFX",
+   "start": 18.576,
+   "end": 18.646
+  },
+  {
+   "id": "c05",
+   "who": "CONOR",
+   "start": 18.646,
+   "end": 21.672,
+   "via": "monitor"
+  },
+  {
+   "id": "o05",
+   "who": "ORLA",
+   "start": 22.092,
+   "end": 25.465,
+   "via": "kitchen"
+  },
+  {
+   "id": "c06",
+   "who": "CONOR",
+   "start": 25.885,
+   "end": 26.661,
+   "via": "monitor"
+  },
+  {
+   "id": "o06",
+   "who": "ORLA",
+   "start": 27.081,
+   "end": 28.934,
+   "via": "kitchen"
+  },
+  {
+   "id": "c07",
+   "who": "CONOR",
+   "start": 29.354,
+   "end": 30.71,
+   "via": "monitor"
+  },
+  {
+   "id": "o07",
+   "who": "ORLA",
+   "start": 31.13,
+   "end": 32.943,
+   "via": "kitchen"
+  },
+  {
+   "id": "c08",
+   "who": "CONOR",
+   "start": 33.363,
+   "end": 35.539,
+   "via": "monitor"
+  },
+  {
+   "id": "o08",
+   "who": "ORLA",
+   "start": 35.959,
+   "end": 38.322,
+   "via": "kitchen"
+  },
+  {
+   "id": "c09",
+   "who": "CONOR",
+   "start": 38.742,
+   "end": 40.399,
+   "via": "monitor"
+  },
+  {
+   "id": "c10",
+   "who": "CONOR",
+   "start": 41.299,
+   "end": 42.315,
+   "via": "monitor"
+  },
+  {
+   "id": "o09",
+   "who": "ORLA",
+   "start": 42.735,
+   "end": 43.468,
+   "via": "kitchen"
+  },
+  {
+   "id": "c11",
+   "who": "CONOR",
+   "start": 43.888,
+   "end": 46.884,
+   "via": "monitor"
+  },
+  {
+   "id": "conor_gets_up",
+   "who": "SFX",
+   "start": 47.034,
+   "end": 47.98
+  },
+  {
+   "id": "o10",
+   "who": "ORLA",
+   "start": 47.584,
+   "end": 48.357,
+   "via": "kitchen"
+  },
+  {
+   "id": "conor_leaves",
+   "who": "SFX",
+   "start": 49.334,
+   "end": 51.53
+  },
+  {
+   "id": "window_shuts",
+   "who": "SFX",
+   "start": 54.634,
+   "end": 57.43
+  },
+  {
+   "id": "o11",
+   "who": "ORLA",
+   "start": 58.534,
+   "end": 60.587,
+   "via": "kitchen"
+  },
+  {
+   "id": "conor_back",
+   "who": "SFX",
+   "start": 62.487,
+   "end": 65.283
+  },
+  {
+   "id": "c12",
+   "who": "CONOR",
+   "start": 65.187,
+   "end": 66.363,
+   "via": "monitor"
+  },
+  {
+   "id": "o12",
+   "who": "ORLA",
+   "start": 66.783,
+   "end": 67.956,
+   "via": "kitchen"
+  },
+  {
+   "id": "c13",
+   "who": "CONOR",
+   "start": 68.376,
+   "end": 69.532,
+   "via": "monitor"
+  },
+  {
+   "id": "o13",
+   "who": "ORLA",
+   "start": 69.952,
+   "end": 72.155,
+   "via": "kitchen"
+  },
+  {
+   "id": "window_reopened",
+   "who": "SFX",
+   "start": 72.755,
+   "end": 75.051
+  },
+  {
+   "id": "clock_starts",
+   "who": "SFX",
+   "start": 76.451,
+   "end": 76.451
+  },
+  {
+   "id": "c14",
+   "who": "CONOR",
+   "start": 79.051,
+   "end": 80.827,
+   "via": "monitor"
+  },
+  {
+   "id": "o14",
+   "who": "ORLA",
+   "start": 81.347,
+   "end": 82.28,
+   "via": "kitchen"
+  },
+  {
+   "id": "c15",
+   "who": "CONOR",
+   "start": 82.88,
+   "end": 83.796,
+   "via": "monitor"
+  },
+  {
+   "id": "beads",
+   "who": "SFX",
+   "start": 85.196,
+   "end": 107.522
+  },
+  {
+   "id": "c16",
+   "who": "CONOR",
+   "start": 87.696,
+   "end": 88.792,
+   "via": "monitor"
+  },
+  {
+   "id": "o15",
+   "who": "ORLA",
+   "start": 89.352,
+   "end": 89.905,
+   "via": "kitchen"
+  },
+  {
+   "id": "c17",
+   "who": "CONOR",
+   "start": 90.425,
+   "end": 93.761,
+   "via": "monitor"
+  },
+  {
+   "id": "o16",
+   "who": "ORLA",
+   "start": 94.361,
+   "end": 95.094,
+   "via": "kitchen"
+  },
+  {
+   "id": "c18",
+   "who": "CONOR",
+   "start": 95.694,
+   "end": 98.69,
+   "via": "monitor"
+  },
+  {
+   "id": "o17",
+   "who": "ORLA",
+   "start": 99.29,
+   "end": 101.463,
+   "via": "kitchen"
+  },
+  {
+   "id": "c19",
+   "who": "CONOR",
+   "start": 101.943,
+   "end": 103.579,
+   "via": "monitor"
+  },
+  {
+   "id": "o18",
+   "who": "ORLA",
+   "start": 104.429,
+   "end": 107.022,
+   "via": "kitchen"
+  },
+  {
+   "id": "bed_creaks",
+   "who": "SFX",
+   "start": 108.622,
+   "end": 111.118
+  },
+  {
+   "id": "o19",
+   "who": "ORLA",
+   "start": 111.322,
+   "end": 111.835,
+   "via": "kitchen"
+  },
+  {
+   "id": "o20",
+   "who": "ORLA",
+   "start": 113.935,
+   "end": 114.848,
+   "via": "kitchen"
+  },
+  {
+   "id": "orla_gets_up",
+   "who": "SFX",
+   "start": 115.048,
+   "end": 116.261
+  },
+  {
+   "id": "orla_leaves_kitchen",
+   "who": "SFX",
+   "start": 115.848,
+   "end": 119.861
+  },
+  {
+   "id": "orla_opens_door",
+   "who": "SFX",
+   "start": 119.048,
+   "end": 121.944
+  },
+  {
+   "id": "o21",
+   "who": "ORLA",
+   "start": 122.048,
+   "end": 122.784,
+   "via": "monitor"
+  },
+  {
+   "id": "c20",
+   "who": "CONOR",
+   "start": 123.684,
+   "end": 124.68,
+   "via": "monitor"
+  },
+  {
+   "id": "o22",
+   "who": "ORLA",
+   "start": 126.38,
+   "end": 127.736,
+   "via": "monitor"
+  }
+ ]
+}

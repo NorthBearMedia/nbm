@@ -1,0 +1,1 @@
+{"start": 0.3, "end": 2.7, "gap_after_in_take": 0.66, "heard": "Connor, come in here to me now.", "words": [{"w": "Connor,", "s": 0.3, "e": 0.62}, {"w": "come", "s": 1.2, "e": 1.32}, {"w": "in", "s": 1.36, "e": 1.46}, {"w": "here", "s": 1.52, "e": 1.68}, {"w": "to", "s": 1.74, "e": 1.82}, {"w": "me", "s": 1.86, "e": 2.06}, {"w": "now.", "s": 2.36, "e": 2.7}]}

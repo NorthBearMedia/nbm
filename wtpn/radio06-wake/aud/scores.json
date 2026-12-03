@@ -1,0 +1,590 @@
+{
+ "M_Rory": {
+  "M": {
+   "acc": 0.11,
+   "ireland": 0.166,
+   "top": [
+    [
+     "ireland",
+     0.59
+    ],
+    [
+     "us",
+     0.42
+    ],
+    [
+     "scotland",
+     0.42
+    ]
+   ],
+   "spread": 14.3,
+   "heard": "Her eyes are closed, Connor. Not me. [chuckles] You're so me, jit. Come in here to me."
+  },
+  "W": {
+   "acc": 0.24,
+   "ireland": 0.152,
+   "top": [
+    [
+     "ireland",
+     0.54
+    ],
+    [
+     "wales",
+     0.39
+    ],
+    [
+     "england",
+     0.29
+    ]
+   ],
+   "spread": 8.9,
+   "heard": "She's looking at me. I know. She's still looking. That's her beads. Connor, now. I can't leave her on her own."
+  }
+ },
+ "M_Fin": {
+  "M": {
+   "acc": 1.0,
+   "ireland": -0.273,
+   "top": [
+    [
+     "canada",
+     0.61
+    ],
+    [
+     "ireland",
+     0.34
+    ],
+    [
+     "wales",
+     0.33
+    ]
+   ],
+   "spread": 8.7,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.81,
+   "ireland": -0.134,
+   "top": [
+    [
+     "us",
+     0.55
+    ],
+    [
+     "ireland",
+     0.42
+    ],
+    [
+     "canada",
+     0.4
+    ]
+   ],
+   "spread": 15.6,
+   "heard": "Her eyes are closed, Connor. [chuckles] You're some Egypt. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ },
+ "M_James": {
+  "M": {
+   "acc": 1.0,
+   "ireland": -0.219,
+   "top": [
+    [
+     "scotland",
+     0.52
+    ],
+    [
+     "england",
+     0.31
+    ],
+    [
+     "ireland",
+     0.3
+    ]
+   ],
+   "spread": 6.1,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.81,
+   "ireland": -0.006,
+   "top": [
+    [
+     "us",
+     0.51
+    ],
+    [
+     "ireland",
+     0.5
+    ],
+    [
+     "england",
+     0.4
+    ]
+   ],
+   "spread": 14.1,
+   "heard": "Her eyes are closed, Connor. You're some idiot. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ },
+ "M_Connor": {
+  "M": {
+   "acc": 0.62,
+   "ireland": 0.042,
+   "top": [
+    [
+     "ireland",
+     0.54
+    ],
+    [
+     "indian",
+     0.5
+    ],
+    [
+     "england",
+     0.39
+    ]
+   ],
+   "spread": 12.1,
+   "heard": "She's looking at me. Connor. I know. You're some idiot. That's her bead. Now. I can't leave her."
+  },
+  "W": {
+   "acc": 0.55,
+   "ireland": -0.148,
+   "top": [
+    [
+     "england",
+     0.58
+    ],
+    [
+     "us",
+     0.45
+    ],
+    [
+     "canada",
+     0.45
+    ]
+   ],
+   "spread": 12.7,
+   "heard": "Her eyes are closed. She's still looking at me. [chuckles] Connor, come in here to me. Her own. Connor, she's"
+  }
+ },
+ "M_Bren": {
+  "M": {
+   "acc": 0.2,
+   "ireland": -0.1,
+   "top": [
+    [
+     "england",
+     0.54
+    ],
+    [
+     "us",
+     0.51
+    ],
+    [
+     "ireland",
+     0.44
+    ]
+   ],
+   "spread": 14.0,
+   "heard": "Her eyes are closed, Connor. Still looking at me. [laughs] You're some eejit. Connor, come in here to me now."
+  },
+  "W": {
+   "acc": 0.21,
+   "ireland": -0.062,
+   "top": [
+    [
+     "england",
+     0.54
+    ],
+    [
+     "ireland",
+     0.48
+    ],
+    [
+     "wales",
+     0.42
+    ]
+   ],
+   "spread": 5.6,
+   "heard": "She's looking at me. I know. She's... That's her beads. I can't leave her on her own."
+  }
+ },
+ "M_RoryB": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.179,
+   "top": [
+    [
+     "ireland",
+     0.62
+    ],
+    [
+     "scotland",
+     0.45
+    ],
+    [
+     "canada",
+     0.39
+    ]
+   ],
+   "spread": 10.4,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.86,
+   "ireland": -0.021,
+   "top": [
+    [
+     "england",
+     0.44
+    ],
+    [
+     "ireland",
+     0.42
+    ],
+    [
+     "scotland",
+     0.39
+    ]
+   ],
+   "spread": 6.5,
+   "heard": "Her eyes are closed, Connor. [laughs] You're some eejit. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ },
+ "M_David": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.148,
+   "top": [
+    [
+     "ireland",
+     0.55
+    ],
+    [
+     "canada",
+     0.4
+    ],
+    [
+     "us",
+     0.35
+    ]
+   ],
+   "spread": 6.3,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.81,
+   "ireland": -0.199,
+   "top": [
+    [
+     "england",
+     0.59
+    ],
+    [
+     "ireland",
+     0.39
+    ],
+    [
+     "scotland",
+     0.39
+    ]
+   ],
+   "spread": 14.6,
+   "heard": "Her eyes are closed, Connor. [scoffs] You're some idiot. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ },
+ "W_Labhaoise": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.124,
+   "top": [
+    [
+     "ireland",
+     0.46
+    ],
+    [
+     "wales",
+     0.34
+    ],
+    [
+     "canada",
+     0.27
+    ]
+   ],
+   "spread": 7.4,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.86,
+   "ireland": 0.357,
+   "top": [
+    [
+     "ireland",
+     0.5
+    ],
+    [
+     "singapore",
+     0.15
+    ],
+    [
+     "us",
+     0.14
+    ]
+   ],
+   "spread": 6.9,
+   "heard": "Her eyes are closed, Connor. [chuckles] You're some eejit. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ },
+ "W_Colleen": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.204,
+   "top": [
+    [
+     "ireland",
+     0.55
+    ],
+    [
+     "scotland",
+     0.34
+    ],
+    [
+     "wales",
+     0.21
+    ]
+   ],
+   "spread": 7.3,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.73,
+   "ireland": 0.048,
+   "top": [
+    [
+     "ireland",
+     0.49
+    ],
+    [
+     "england",
+     0.44
+    ],
+    [
+     "us",
+     0.36
+    ]
+   ],
+   "spread": 4.7,
+   "heard": "Her eyes are closed, Connor. [chuckles] You're so meejit. Connor, come in here to me now. Connor, she's not on her-"
+  }
+ },
+ "W_Laura": {
+  "M": {
+   "acc": 0.95,
+   "ireland": 0.188,
+   "top": [
+    [
+     "ireland",
+     0.47
+    ],
+    [
+     "canada",
+     0.28
+    ],
+    [
+     "wales",
+     0.27
+    ]
+   ],
+   "spread": 8.4,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her bee. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.82,
+   "ireland": 0.145,
+   "top": [
+    [
+     "ireland",
+     0.4
+    ],
+    [
+     "scotland",
+     0.26
+    ],
+    [
+     "canada",
+     0.22
+    ]
+   ],
+   "spread": 7.6,
+   "heard": "Her eyes are closed, Connor. [laughs] You're some eejit. It's- Connor, come in here to me now. Own. Connor, she's not on her own."
+  }
+ },
+ "W_Niamh": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.185,
+   "top": [
+    [
+     "ireland",
+     0.51
+    ],
+    [
+     "wales",
+     0.33
+    ],
+    [
+     "scotland",
+     0.3
+    ]
+   ],
+   "spread": 5.9,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.81,
+   "ireland": 0.362,
+   "top": [
+    [
+     "ireland",
+     0.65
+    ],
+    [
+     "us",
+     0.28
+    ],
+    [
+     "wales",
+     0.24
+    ]
+   ],
+   "spread": 5.7,
+   "heard": "Her eyes are closed, Connor. [chuckles] You're some idiot. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ },
+ "W_Clare": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.145,
+   "top": [
+    [
+     "ireland",
+     0.46
+    ],
+    [
+     "wales",
+     0.31
+    ],
+    [
+     "scotland",
+     0.23
+    ]
+   ],
+   "spread": 5.8,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.81,
+   "ireland": 0.042,
+   "top": [
+    [
+     "ireland",
+     0.52
+    ],
+    [
+     "england",
+     0.48
+    ],
+    [
+     "scotland",
+     0.38
+    ]
+   ],
+   "spread": 16.5,
+   "heard": "Her eyes are closed, Connor. [chuckles] You're some idiot. Connor, come in here to me. Now. Connor, she's not on her own."
+  }
+ },
+ "W_Robyn": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.182,
+   "top": [
+    [
+     "ireland",
+     0.58
+    ],
+    [
+     "scotland",
+     0.4
+    ],
+    [
+     "wales",
+     0.33
+    ]
+   ],
+   "spread": 8.8,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.86,
+   "ireland": 0.166,
+   "top": [
+    [
+     "ireland",
+     0.51
+    ],
+    [
+     "us",
+     0.34
+    ],
+    [
+     "wales",
+     0.24
+    ]
+   ],
+   "spread": 10.8,
+   "heard": "Her eyes are closed, Connor. [chuckles] You're some eejit. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ },
+ "W_Ruth": {
+  "M": {
+   "acc": 1.0,
+   "ireland": 0.283,
+   "top": [
+    [
+     "ireland",
+     0.6
+    ],
+    [
+     "scotland",
+     0.32
+    ],
+    [
+     "wales",
+     0.27
+    ]
+   ],
+   "spread": 10.8,
+   "heard": "She's looking at me. I know. She's still looking at me. That's her beads. I can't leave her on her own."
+  },
+  "W": {
+   "acc": 0.81,
+   "ireland": 0.074,
+   "top": [
+    [
+     "ireland",
+     0.47
+    ],
+    [
+     "us",
+     0.39
+    ],
+    [
+     "singapore",
+     0.39
+    ]
+   ],
+   "spread": 6.8,
+   "heard": "Her eyes are closed, Connor. [laughs] You're some aegis. Connor, come in here to me now. Connor, she's not on her own."
+  }
+ }
+}
