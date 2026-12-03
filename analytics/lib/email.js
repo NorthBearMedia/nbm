@@ -90,6 +90,16 @@ function ownerBanner(check, held, realTo) {
   </td></tr>`;
 }
 
+// A first report covers only the days since the tracking code went on.
+// The PDF and the dashboard say so beside the figures; without the same
+// line here the email's "Visits: 41" reads as a whole month.
+function trackingNote(data) {
+  const from = data.ga4?.overview && !data.ga4.unreliable ? data.ga4.trackingFrom : null;
+  if (!from) return '';
+  const day = new Date(from + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return `Visitor tracking began on ${day}, so the visit figures cover from that date.`;
+}
+
 export function reportEmailHtml(site, data, periodText, banner = '') {
   const trusted = data.ga4?.overview && !data.ga4.unreliable;
   const o = trusted ? data.ga4.overview : null;
@@ -110,6 +120,7 @@ export function reportEmailHtml(site, data, periodText, banner = '') {
   const work = (data.workDone || []).slice(0, 4);
   const verdict = story?.verdict?.label || 'Your website report';
   const standfirst = ins?.headline || story?.verdict?.line || '';
+  const began = trackingNote(data);
 
   return `<!doctype html><html><body style="margin:0;padding:0;background:${PAPER};">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER};padding:24px 0;"><tr><td align="center">
@@ -129,7 +140,7 @@ export function reportEmailHtml(site, data, periodText, banner = '') {
       <tr><td style="padding:28px 32px 6px;">
         <p style="font-family:${SANS};font-size:14px;color:#16181b;margin:0 0 20px;line-height:1.6;">
           ${name ? `Hi ${esc(name)},` : 'Hello,'} here is the report for <strong>${esc(site.domain || site.client_name)}</strong>
-          covering <strong>${esc(periodText)}</strong>. The full report is attached as a PDF.
+          covering <strong>${esc(periodText)}</strong>. The full report is attached as a PDF.${began ? ` ${esc(began)}` : ''}
         </p>
         ${stats.length ? `<table width="100%" cellpadding="0" cellspacing="0"><tr>${stats.join('')}</tr></table>` : ''}
       </td></tr>
@@ -180,7 +191,7 @@ function reportEmailText(site, data, periodText) {
   const lines = [
     name ? `Hi ${name},` : 'Hello,',
     '',
-    `Here is the report for ${site.domain || site.client_name} covering ${periodText}. The full report is attached as a PDF.`,
+    `Here is the report for ${site.domain || site.client_name} covering ${periodText}. The full report is attached as a PDF.${trackingNote(data) ? ` ${trackingNote(data)}` : ''}`,
     '',
   ];
   if (story?.verdict) lines.push(`${story.verdict.label}. ${ins?.headline || story.verdict.line}`, '');
