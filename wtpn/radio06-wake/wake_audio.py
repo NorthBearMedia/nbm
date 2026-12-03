@@ -56,15 +56,16 @@ def line(k):
         i = next(j for j, w in enumerate(words) if w["w"].strip(".,?!").lower() == FROM_WORD[k].lower() and j > 0); words = words[i:]
         al = dict(al, start=words[0]["s"])
     a = max(0.0, al["start"] - 0.08); b = min(len(x) / SR, al["end"] + 0.16)
-    if k in TIGHT and len(words) > 1:
-        cuts = [(w1["e"] + 0.12, w2["s"] - 0.12) for w1, w2 in zip(words, words[1:]) if w2["s"] - w1["e"] > 0.42]
-        if cuts:
-            parts, prev = [], a
-            for c0, c1 in cuts: parts.append(x[int(prev * SR): int(c0 * SR)]); prev = c1
-            parts.append(x[int(prev * SR): int(b * SR)]); f = int(0.01 * SR); y = parts[0]
-            for q in parts[1:]: y = np.concatenate([y[:-f], y[-f:] * np.linspace(1, 0, f) + q[:f] * np.linspace(0, 1, f), q[f:]])
-            return fade(y), al["gap_after_in_take"]
-    return fade(x[int(a * SR): int(b * SR)]), al["gap_after_in_take"]
+    cuts = [(w1["e"] + 0.12, w2["s"] - 0.12) for w1, w2 in zip(words, words[1:]) if w2["s"] - w1["e"] > 0.42] if (k in TIGHT and len(words) > 1) else []
+    # word times in the returned audio (for the captions): shifted by every pause pulled in before them
+    wt = [(w["w"], w["s"] - a - sum((c1 - c0) + 0.01 for c0, c1 in cuts if c1 <= w["s"]), w["e"] - a - sum((c1 - c0) + 0.01 for c0, c1 in cuts if c1 <= w["s"])) for w in words]
+    if cuts:
+        parts, prev = [], a
+        for c0, c1 in cuts: parts.append(x[int(prev * SR): int(c0 * SR)]); prev = c1
+        parts.append(x[int(prev * SR): int(b * SR)]); f = int(0.01 * SR); y = parts[0]
+        for q in parts[1:]: y = np.concatenate([y[:-f], y[-f:] * np.linspace(1, 0, f) + q[:f] * np.linspace(0, 1, f), q[f:]])
+        return fade(y), al["gap_after_in_take"], wt
+    return fade(x[int(a * SR): int(b * SR)]), al["gap_after_in_take"], wt
 L = {k: line(k) for k in WHO}
 HUSHED = {k for k, l in L_.items() if any(t in l["tag"] for t in ("whisper", "quietly"))}
 IN_FRONT = {"o21", "o22"}                                    # Orla, after she's gone in: heard through the monitor
@@ -76,7 +77,8 @@ def say(k, t0):
         x = at(chain(x, THROUGH), -22.5 if k == "o22" else (-25.0 if k in HUSHED else -21.0)); mon_ev.append((t0, x))   # the payoff: distant, but never lost
     else:
         x = at(chain(x, KITCH), -20.5 if k in HUSHED else -18.0); kit_ev.append((t0, x)); talk.append((t0 - 0.12, t0 + len(x) / SR + 0.05))
-    t1 = t0 + len(x) / SR; tl.append({"id": k, "who": WHO[k], "start": round(t0, 3), "end": round(t1, 3), "via": "monitor" if (WHO[k] == "CONOR" or k in IN_FRONT) else "kitchen"})
+    t1 = t0 + len(x) / SR; tl.append({"id": k, "who": WHO[k], "start": round(t0, 3), "end": round(t1, 3), "via": "monitor" if (WHO[k] == "CONOR" or k in IN_FRONT) else "kitchen",
+                                     "words": [[w, round(t0 + s_, 3), round(t0 + e_, 3)] for w, s_, e_ in L[k][2]]})
     return t1
 def put(lst, x, t0, tag=None):
     lst.append((t0, x)); t1 = t0 + len(x) / SR

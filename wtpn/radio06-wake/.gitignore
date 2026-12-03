@@ -3,3 +3,11 @@ st/
 *.wav
 __pycache__/
 aud/_*
+test*.mp4
+body.mp4
+bumper.mp4
+final-*.mp4
+transmission03-*.mp4
+captions.ass
+bumper.ass
+plates/zoom_*
