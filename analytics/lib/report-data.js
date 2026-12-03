@@ -6,7 +6,7 @@ import * as gsc from './gsc.js';
 import * as clarity from './clarity.js';
 import { gatherFathom, fathomMonthly } from './fathom.js';
 import { getFathomToken } from './runtime-config.js';
-import { previousPeriod, todayISO } from './dates.js';
+import { previousPeriod, todayISO, addDays } from './dates.js';
 import { reportUptime } from './monitor.js';
 import { gaAiTraffic, fathomAiTraffic } from './ai-traffic.js';
 import { buildStory } from './story.js';
@@ -82,6 +82,15 @@ async function gatherHistory(site, end, source, warnings) {
   return history;
 }
 
+// The first day a source recorded a visit. Google Analytics returns a row
+// for every day asked for, zeros included, so the first row says nothing
+// about when counting began; the first day with a visit does.
+function firstVisitDay(block) {
+  const days = (block?.timeseries || []).filter(t => t.date);
+  const withVisits = days.filter(t => Number(t.sessions) > 0).map(t => t.date).sort();
+  return withVisits[0] || days.map(t => t.date).sort()[0] || null;
+}
+
 async function attempt(name, warnings, fn) {
   try { return await fn(); } catch (err) {
     warnings.push(`${name}: ${err.message}`);
@@ -138,7 +147,7 @@ export async function gatherReportData(site, start, end, opts = {}) {
     // August, had no visitor until the 21st and its report said visitor
     // tracking began on 21 October.
     if (Number(block?.prevOverview?.sessions) > 0) return true;
-    const first = (block?.timeseries || []).map(t => t.date).filter(Boolean).sort()[0];
+    const first = firstVisitDay(block);
     if (!first) return false;
     const missedDays = Math.round((Date.parse(first) - Date.parse(start)) / 86400000);
     return missedDays <= Math.max(2, periodDays * 0.15);
@@ -156,7 +165,6 @@ export async function gatherReportData(site, start, end, opts = {}) {
       // (No early return here: the AI-assistant count at the end of this
       // job must run whichever source wins.)
       if (fathomBlock && coversPeriod(fathomBlock)) data.ga4 = fathomBlock;
-      else if (fathomBlock) warnings.push('Fathom history starts mid-period — using Google Analytics for this report so the totals cover the whole period.');
     }
     if (!data.ga4 && site.ga4_property_id) {
       const pid = site.ga4_property_id;
@@ -180,6 +188,21 @@ export async function gatherReportData(site, start, end, opts = {}) {
       const wrongProperty = integrity.ga?.status === 'mismatch' || integrity.ga?.status === 'dev-only';
       if (wrongProperty) warnings.push(`Analytics: property carries traffic for ${(integrity.ga.hosts || []).join(', ')}, not this site — excluded from the report.`);
       if (overview && !dead && !wrongProperty) data.ga4 = { sourceLabel: 'Google Analytics', overview, prevOverview, timeseries: timeseries || [], topPages: topPages || [], channels: channels || [], devices: devices || [] };
+      // Google Analytics is only the better source when it reaches further
+      // back than Fathom does. On a new site both begin on the day the
+      // tracking code went on, so Analytics covers no more of the period,
+      // and it counts robots that Fathom leaves out: a site eleven days old
+      // showed 130 visits in Analytics, 93 of them zero-second hits from
+      // data centres abroad. Fathom is the truer figure, and it is the one
+      // every later report will use, so the months can be compared.
+      if (data.ga4 && fathomBlock && !coversPeriod(data.ga4)) {
+        const g = firstVisitDay(data.ga4), f = firstVisitDay(fathomBlock);
+        if (!g || (f && g >= addDays(f, -3))) {
+          data.ga4 = fathomBlock;
+          warnings.push('Fathom and Google Analytics both start mid-period: using Fathom, which leaves robots out.');
+        }
+      }
+      if (data.ga4?.sourceLabel === 'Google Analytics' && fathomBlock) warnings.push('Fathom history starts mid-period: using Google Analytics, which reaches further back, so the totals cover more of the period.');
     }
     // GA unusable after all (no property, silent, or wrong property)?
     // Fathom's partial history still beats reporting nothing.
@@ -255,7 +278,10 @@ export async function gatherReportData(site, start, end, opts = {}) {
           // all in the period before. Only claimed when BOTH lists came back
           // whole: a list cut off at the limit cannot prove a search is new,
           // and a failed earlier pull would make every search look new.
-          if (deep && prevDeep && deep.length < DEEP && prevDeep.length < DEEP) {
+          // Nor is anything "new" when the earlier period has no searches at
+          // all: that is a site whose Search Console record has only just
+          // begun, and every search it has ever had would be listed.
+          if (deep && prevDeep && prevDeep.length && deep.length < DEEP && prevDeep.length < DEEP) {
             const seen = new Set(prevDeep.map(r => r.query));
             data.search.newQueries = deep
               .filter(r => !seen.has(r.query) && r.impressions >= 10)
@@ -266,9 +292,18 @@ export async function gatherReportData(site, start, end, opts = {}) {
 
           if (!kws.length) return;
           if (deep == null) return; // fetch failed — skip the table rather than lie
+          // A search counts towards a key search when it contains the
+          // phrase, or is a shorter form of it. A one-word search is not a
+          // shorter form of anything: for a firm called "Smith Haulage" the
+          // bare surname "smith" (position 22, people looking for any
+          // Smith) was being averaged into "smith haulage" (position 7),
+          // and the report told the firm it was off page one for its own
+          // name. Measured on ten sites' real searches for one month, this
+          // moves 7 of 66 key searches, none by much more than a place, and
+          // changes nobody's page-one count.
           const match = (rows, kw) => (rows || []).filter(r => {
-            const q = r.query.toLowerCase();
-            return q.includes(kw) || kw.includes(q);
+            const q = r.query.toLowerCase().trim();
+            return q.includes(kw) || (kw.includes(q) && q.includes(' '));
           });
           // Position is the impression-weighted average over the matching
           // searches, the same way Google averages. The best single match
@@ -349,7 +384,13 @@ export async function gatherReportData(site, start, end, opts = {}) {
     // A source whose history genuinely begins mid-period reports less than
     // the period's real traffic and must not be called broken for it — the
     // report already carries a "tracking installed on <date>" caveat.
-    const partialHistory = !coversPeriod(data.ga4);
+    // (Judged on the first ROW, as it always has been, so this check
+    // behaves exactly as before for every existing site: an old site
+    // whose tag broke for three weeks must still be caught here, and
+    // Google Analytics hands back a row for every day.)
+    const firstRow = (data.ga4.timeseries || []).map(t => t.date).filter(Boolean).sort()[0];
+    const partialHistory = !(Number(data.ga4.prevOverview?.sessions) > 0)
+      && (!firstRow || Math.round((Date.parse(firstRow) - Date.parse(start)) / 86400000) > Math.max(2, periodDays * 0.15));
     if (!partialHistory && gscClicks >= 10 && sessions < gscClicks * 0.5) {
       data.ga4.unreliable = true;
       data.ga4.independentTraffic = gscClicks;
@@ -397,8 +438,16 @@ export async function gatherReportData(site, start, end, opts = {}) {
   // inside this period. Renderers show their "figures cover from this
   // date" note from this field alone.
   if (data.ga4) {
-    const first = (data.ga4.timeseries || []).map(t => t.date).filter(Boolean).sort()[0];
-    data.ga4.trackingFrom = first && first > start && !coversPeriod(data.ga4) ? first : null;
+    const first = firstVisitDay(data.ga4);
+    // A quiet site that has been tracked for months can go three weeks
+    // without a visitor. Visits in any earlier month prove the code was
+    // already on, so its first visit of the period is not a start date.
+    const trackedBefore = (data.history?.months || []).some(m => m.month < start.slice(0, 7) && m.visits > 0);
+    data.ga4.trackingFrom = first && first > start && !trackedBefore && !coversPeriod(data.ga4) ? first : null;
+    // Google Analytics hands back a zero for every day of the period,
+    // tracked or not. The days before the code went on are not quiet
+    // days, so they are left off the daily chart.
+    if (data.ga4.trackingFrom) data.ga4.timeseries = (data.ga4.timeseries || []).filter(t => t.date >= data.ga4.trackingFrom);
   }
 
   // Visits and visitors are the same count on Fathom (it has no

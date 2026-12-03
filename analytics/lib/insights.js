@@ -26,6 +26,7 @@ function snapshot(data) {
     about: data.site.about || undefined,
     source: o ? data.ga4?.sourceLabel : null,
     trafficTagBeingFixed: Boolean(data.ga4?.unreliable) || undefined,
+    visitTrackingBeganOn: (o && data.ga4.trackingFrom) || undefined,
     visits: o?.sessions ?? null,
     // Only when the change is big enough to mean something: a raw "+62%"
     // beside a verdict of "level" (8 visits to 13) invites the writer to
@@ -90,6 +91,7 @@ How to write:
 - If "uptime" shows outages, mention it once in the summary in one calm factual sentence. Do not turn it into a next step.
 - Never use an em dash or an en dash. Use commas, full stops or the word "to".
 - If "trafficTagBeingFixed" is true, the visitor counter is being reconnected and visit numbers are absent. Do not say the site had few visitors. Lead on the Google search and behaviour data, which are accurate.
+- If "visitTrackingBeganOn" is set, visitor tracking only began on that date, part way through the period, so the visit figures cover the days since and not the whole period. Say so once, plainly. Do not call the period quiet, slow or low, do not compare the visits with any earlier period, and do not treat the short count as a problem to fix.
 - North Bear Media builds mobile-first, so a high share of phone visitors is a fact worth noting, never a sign the site needs to be made phone-friendly.
 - "workDoneThisPeriod", when present, is work North Bear Media did on the site in this period. Mention it where it is relevant to a result, and build the next steps on from it instead of recommending what was just done. Say a result came "after" or "since" the work, never "because of" it: the data cannot prove cause.
 - "sameMonthLastYear", when present, is the fairest comparison for a seasonal business. If it tells a different story from the comparison with the period before, say so plainly.

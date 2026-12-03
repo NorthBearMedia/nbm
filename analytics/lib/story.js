@@ -239,9 +239,12 @@ export function buildStory(data) {
   const downs = [visits, clicks, shown].filter(t => t.dir === 'down').length;
 
   const N = period.noun;
+  // A first report holds only the days since the tracking code went on.
+  // That is never a "steady" or "quieter" month, whatever the numbers.
+  const startedOn = trusted ? data.ga4.trackingFrom : null;
   let tone, label;
   if (!o && !s) { tone = 'building'; label = 'Getting started'; }
-  else if (small) { tone = 'building'; label = 'Early days'; }
+  else if (small || startedOn) { tone = 'building'; label = 'Early days'; }
   else if (score >= 1.5 && downs === 0) { tone = 'strong'; label = `A strong ${N}`; }
   else if (score >= 0.5 && downs === 0 && ups) { tone = 'good'; label = `A good ${N}`; }
   else if (ups && downs) { tone = 'mixed'; label = `A mixed ${N}`; }
@@ -267,7 +270,10 @@ export function buildStory(data) {
   if (pageOne.length) sentences.push(`You are on page one of Google for ${ofKey}.`);
   if (facts.length) sentences.push(cap(facts.join(', and ')) + '.');
   let line = sentences.length ? sentences.join(' ') : 'Tracking is in place and the numbers are starting to build.';
-  if (tone === 'building' && (o || s)) line += ' Numbers this small move around a lot from one period to the next, so the trend matters more than any single figure.';
+  // (When tracking began part way through, the PDF, the dashboard and
+  // the email each say so beside the figures, from ga4.trackingFrom.)
+  if (startedOn) line += ' These are the first figures, and they will build to a full picture from here.';
+  else if (tone === 'building' && (o || s)) line += ' Numbers this small move around a lot from one period to the next, so the trend matters more than any single figure.';
 
   return {
     period,
