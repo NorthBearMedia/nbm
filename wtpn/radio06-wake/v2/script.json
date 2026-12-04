@@ -1,0 +1,38 @@
+{
+ "title": "THE WAKE (v2: they put the monitor in with her)",
+ "voices": {
+  "CONOR": {"name": "Rory (Dublin, young)", "id": "hmMWXCj9K7N5mCPcRkfC"},
+  "ORLA":  {"name": "Labhaoise (warm, grounded)", "id": "sgk995upfe3tYLvoGcBN"}
+ },
+ "lead": [
+  ["CONOR", "[casual] Ah, the kettle's after boiling. Will you have another cup, Orla?"],
+  ["ORLA",  "[tired] Go on, so. Half a cup. I'm wrecked, Conor, I'm on my feet since six."]
+ ],
+ "lines": [
+  {"id": "o01", "who": "ORLA",  "tag": "[annoyed]", "text": "Conor! Get that yoke away from this one!"},
+  {"id": "c01", "who": "CONOR", "tag": "[softly]",  "text": "There you are now, Nana. You're not on your own."},
+  {"id": "o02", "who": "ORLA",  "tag": "", "text": "We're not supposed to leave her on her own."},
+  {"id": "c02", "who": "CONOR", "tag": "", "text": "She's not on her own. We're listening."},
+  {"id": "o03", "who": "ORLA",  "tag": "", "text": "That's not the same thing."},
+  {"id": "c03", "who": "CONOR", "tag": "", "text": "It's three in the morning, Orla. She's not going anywhere."},
+  {"id": "o04", "who": "ORLA",  "tag": "", "text": "Nana always said. The first night, you never leave them."},
+  {"id": "c04", "who": "CONOR", "tag": "", "text": "Why the first night?"},
+  {"id": "o05", "who": "ORLA",  "tag": "", "text": "She never said."},
+  {"id": "o06", "who": "ORLA",  "tag": "[quietly]", "text": "What was that?"},
+  {"id": "c05", "who": "CONOR", "tag": "", "text": "The curtain."},
+  {"id": "o07", "who": "ORLA",  "tag": "[startled]", "text": "Jesus, Mary and Joseph!"},
+  {"id": "c06", "who": "CONOR", "tag": "[shaken]", "text": "It's the window. The cords are gone on it."},
+  {"id": "o08", "who": "ORLA",  "tag": "", "text": "That window's to let her soul out. Go in and open it."},
+  {"id": "c07", "who": "CONOR", "tag": "", "text": "I will. In a minute."},
+  {"id": "o09", "who": "ORLA",  "tag": "[whispers]", "text": "Conor."},
+  {"id": "c08", "who": "CONOR", "tag": "[whispers]", "text": "I hear it."},
+  {"id": "o10", "who": "ORLA",  "tag": "[whispers]", "text": "Somebody's saying the rosary."},
+  {"id": "c09", "who": "CONOR", "tag": "[whispers]", "text": "There's nobody in there."},
+  {"id": "o11", "who": "ORLA",  "tag": "[whispers]", "text": "Then who's saying it?"},
+  {"id": "o12", "who": "ORLA",  "tag": "[whispers]", "text": "Is that Mam?"},
+  {"id": "c10", "who": "CONOR", "tag": "[whispers]", "text": "Mam's upstairs. She took a tablet."},
+  {"id": "c11", "who": "CONOR", "tag": "[scared, calling out]", "text": "Mam?"},
+  {"id": "o13", "who": "ORLA",  "tag": "[whispers, terrified]", "text": "Conor... why can I hear us?"}
+ ],
+ "sac": ["CONOR", "[whispers] Orla. Don't move."]
+}

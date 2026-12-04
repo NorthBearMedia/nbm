@@ -1,0 +1,1 @@
+{"start": 0.3, "end": 2.4, "gap_after_in_take": 0.64, "heard": "Connor, why can I hear us?", "words": [{"w": "Connor,", "s": 0.3, "e": 0.6}, {"w": "why", "s": 1.3, "e": 1.48}, {"w": "can", "s": 1.54, "e": 1.64}, {"w": "I", "s": 1.72, "e": 1.78}, {"w": "hear", "s": 1.84, "e": 2.06}, {"w": "us?", "s": 2.16, "e": 2.4}]}

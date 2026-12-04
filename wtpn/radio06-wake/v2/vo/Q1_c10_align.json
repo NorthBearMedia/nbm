@@ -1,0 +1,1 @@
+{"start": 0.3, "end": 2.24, "gap_after_in_take": 1.26, "heard": "Mam's upstairs. She took a tablet.", "words": [{"w": "Mam's", "s": 0.3, "e": 0.58}, {"w": "upstairs.", "s": 0.62, "e": 1.2}, {"w": "She", "s": 1.38, "e": 1.48}, {"w": "took", "s": 1.5, "e": 1.62}, {"w": "a", "s": 1.66, "e": 1.7}, {"w": "tablet.", "s": 1.76, "e": 2.24}]}
