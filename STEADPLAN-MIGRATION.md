@@ -1159,3 +1159,23 @@ they can decide on ICO reporting.
   DoH hosts are blocked, and Composio's DNS tools all need a paid connection.
 - Hal's email (Ads options + asks) is still unsent, waiting on the management fee.
   Its first ask now asks Hal for a time to get the code.
+
+## 10 Dec (later) — Meeting summary sent to Hal: what we've promised
+
+Sent to Hal only (Gmail msg 1a260ca875cce45b, "Steadplan: yesterday's meeting and
+the plan from here"). Payment is not mentioned: Keith is raising the overdue
+invoices with Hal himself. Commitments in it:
+- Ads options "in the next couple of days" (needs Norton's management fee; also ask
+  for Google Ads / Meta account access and GTM ownership in that email).
+- Weekly report every Wednesday morning to Hal, Sam, Vicky and Keith (Pulse prompt
+  in scratchpad pulse-weekly-prompt.md; Preview first, recipients added after
+  Norton approves the first one).
+- Before Christmas: Mailchimp connected, Sam's best five TGE videos on the site,
+  first two blog posts.
+- Jan-Feb: finance/lease pages with monthly prices, van rental and servicing pages,
+  TGE vs Transit/Sprinter/Crafter comparisons, review request at every handover.
+- End of February: review of enquiries and rankings, plan for the next six months.
+- Asked Hal for: the Holdens keyword list, GBP manager access for
+  norton@northbearmedia.co.uk, a time for the Namecheap login code (Mailchimp).
+- Said we'd ask Google to remove the CFH test copy (copyright removal form, Norton
+  signs).
