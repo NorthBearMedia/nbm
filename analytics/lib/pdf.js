@@ -1455,3 +1455,7 @@ export async function generateReportPdf(data) {
   }
   return best.buffer;
 }
+
+// The drawing kit, shared with the weekly rankings page (weekly-pdf.js)
+// so both documents are set in the same hand.
+export { A4, M, CW, C, DARK, PAPER, FONTS, FONT_DIR, LOGO, CAP_OFF, CAP_H, MONO_OFF, MONO_H, clean, fit, line, label, display, para, paraH, hRule, vRule, blocks };

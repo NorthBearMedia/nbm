@@ -339,7 +339,7 @@ app.get('/api/sites', requireAdmin, (req, res) => {
   res.json(sites.map(siteSummary));
 });
 
-const SITE_FIELDS = ['client_name', 'contact_name', 'contact_emails', 'domain', 'ga4_property_id', 'ga4_measurement_id', 'gsc_site_url', 'clarity_project_id', 'clarity_api_token', 'fathom_site_id', 'report_frequency', 'notes', 'target_keywords'];
+const SITE_FIELDS = ['client_name', 'contact_name', 'contact_emails', 'domain', 'ga4_property_id', 'ga4_measurement_id', 'gsc_site_url', 'clarity_project_id', 'clarity_api_token', 'fathom_site_id', 'report_frequency', 'notes', 'target_keywords', 'weekly_notes'];
 
 function cleanSiteBody(body) {
   const out = {};
@@ -377,11 +377,13 @@ app.post('/api/sites', requireAdmin, (req, res) => {
   catch (err) { return res.status(err.status || 400).json({ error: err.message }); }
   if (!data.client_name) return res.status(400).json({ error: 'Client name is required' });
   const freq = data.report_frequency || 'monthly';
-  const info = db.prepare(`INSERT INTO sites (client_name, contact_name, contact_emails, domain, ga4_property_id, ga4_measurement_id, gsc_site_url, clarity_project_id, clarity_api_token, fathom_site_id, report_frequency, notes, dashboard_token, next_report_at)
-    VALUES (@client_name, @contact_name, @contact_emails, @domain, @ga4_property_id, @ga4_measurement_id, @gsc_site_url, @clarity_project_id, @clarity_api_token, @fathom_site_id, @report_frequency, @notes, @token, @next)`)
+  // Key searches and the weekly notes are saved with a new site too: the
+  // form offers both, and a weekly site depends on them from its first run.
+  const info = db.prepare(`INSERT INTO sites (client_name, contact_name, contact_emails, domain, ga4_property_id, ga4_measurement_id, gsc_site_url, clarity_project_id, clarity_api_token, fathom_site_id, report_frequency, notes, target_keywords, weekly_notes, dashboard_token, next_report_at)
+    VALUES (@client_name, @contact_name, @contact_emails, @domain, @ga4_property_id, @ga4_measurement_id, @gsc_site_url, @clarity_project_id, @clarity_api_token, @fathom_site_id, @report_frequency, @notes, @target_keywords, @weekly_notes, @token, @next)`)
     .run({
       client_name: '', contact_name: '', contact_emails: '', domain: '', ga4_property_id: '', ga4_measurement_id: '',
-      gsc_site_url: '', clarity_project_id: '', clarity_api_token: '', fathom_site_id: '', notes: '',
+      gsc_site_url: '', clarity_project_id: '', clarity_api_token: '', fathom_site_id: '', notes: '', target_keywords: '', weekly_notes: '',
       ...data, report_frequency: freq,
       token: newDashboardToken(), next: nextRunAt(freq),
     });

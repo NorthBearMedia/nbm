@@ -145,6 +145,9 @@ addColumnIfMissing('sites', 'uptime_in_reports', 'INTEGER NOT NULL DEFAULT 1');
 // owner's copy sends exactly this, so the client gets what the owner read
 // and not a fresh rewrite of it.
 addColumnIfMissing('reports', 'client_email', "TEXT DEFAULT ''");
+// "What we did this week", written by the owner for a site on the weekly
+// rankings report: one item per line, printed as written.
+addColumnIfMissing('sites', 'weekly_notes', "TEXT DEFAULT ''");
 
 export function newDashboardToken() {
   return randomBytes(24).toString('hex');

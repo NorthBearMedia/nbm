@@ -98,6 +98,20 @@ handling "send me a fresh report" requests — is automatic.
 - **Client-requested** → instantly, covering the last 30 days (max 3/day per client)
 - **"Send report now"** (admin) → instantly, covering the last 30 days
 
+A site set to **Weekly** that also has target keywords and a Search Console
+property gets the one-page **weekly Google rankings report** in place of the
+full report (`lib/weekly-rankings.js`, `lib/weekly-pdf.js`). It shows where
+the site ranks for each key search this week against last and the page Google
+shows for it, visitors from Google split into brand, non-brand and private
+searches, search visits in Analytics, enquiries (Fathom events, with Analytics
+key events as the fallback), the other searches that moved most, and "What we
+did this week" from the notes box on the site form. It goes out on Wednesdays
+at 07:00 for the Monday to Sunday before, through the same live switch, held
+flow and Send button as the full report, and is held if the notes are the same
+as the week before. "Send report now" on such a site sends the last full
+week; a report a client asks for from their dashboard is still the full 30 day
+one. `node scripts/weekly-preview.js data.json` draws the page from saved data.
+
 Every report leads with a verdict for the period ("A strong month",
 "A quieter month"), what went well, and where to go from here, before any
 table of numbers. A change is only called up or down when it is big enough

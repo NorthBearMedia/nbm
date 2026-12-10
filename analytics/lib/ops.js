@@ -1145,6 +1145,145 @@ export async function sendButtonCatchUp() {
   }
 }
 
+// One-off, December 2026: the first site on the weekly Google rankings
+// report. Its settings are written once, so anything the owner changes in
+// the console afterwards is kept. Then one report for the week in progress
+// goes to the owner only, so he can read it before the first scheduled
+// one, and a short note tells him what was set. Nothing here reaches a
+// client: the site is put in Preview before anything is sent.
+const WEEKLY_FIRST = {
+  domain: 'steadplan.co.uk',
+  ga4_property_id: '407108146',
+  gsc_site_url: 'https://steadplan.co.uk/',
+  fathom_site_id: 'ENQREIEU',
+  target_keywords: 'man tge for sale, man van for sale, man van dealer, used man tge, man tge north west, man tge leeds, man tge burnley, man tge rochdale, commercial vans for sale, automatic vans for sale, van dealer leeds, steadplan',
+  weekly_notes: [
+    'New "MAN TGE for sale" page, linked from the top menu.',
+    'Every van page now has its own title naming the model, colour and condition.',
+    'The body type, fuel and colour pages now list the matching vans as proper landing pages.',
+    'The homepage video is now hosted by Steadplan and a quarter of the size.',
+    'All site photos have descriptions for Google Images.',
+    'Sitemaps resubmitted to Google.',
+  ].join('\n'),
+  firstRun: '2026-12-16 07:00',
+  preview: { start: '2026-12-07', end: '2026-12-13' },
+};
+export async function weeklyRankingsSetup() {
+  const w = WEEKLY_FIRST;
+  let state = {};
+  try { state = JSON.parse(getSetting('weekly_rankings_setup') || '{}'); } catch { /* start fresh */ }
+  const save = () => setSetting('weekly_rankings_setup', JSON.stringify(state));
+  const find = () => db.prepare("SELECT * FROM sites WHERE active = 1 AND lower(replace(domain,'www.','')) = ?").get(w.domain);
+  if (state.told) return;
+  let site = find();
+  if (!site) {
+    // Say so once and stop. Left waiting, the set-up would fire on some
+    // later restart, over whatever had been set by hand in between.
+    const { sendAlert } = await import('./monitor.js');
+    await sendAlert(`weekly-setup-missing:${w.domain}`, `WEEKLY RANKINGS: ${w.domain} was not set up`, [
+      `Pulse has no active site for ${w.domain}, so the weekly Google rankings report was not set up for it and nothing was changed.`, '',
+      'Once the site is in Pulse and active, set it to Weekly, with its key searches and notes, in the site form.',
+    ].join('\n'), { once: true });
+    state.told = true;
+    save();
+    return;
+  }
+
+  if (!state.lines) {
+    const now = `${todayISO()} ${new Date().toLocaleTimeString('en-GB', { timeZone: config.timezone, hour: '2-digit', minute: '2-digit' })}`;
+    const next = now < w.firstRun ? w.firstRun : nextRunAt('weekly');
+    // The Search Console property. A domain property already on the site
+    // is kept: it covers the same site and more. Any other is swapped for
+    // the agreed one only once Pulse has read that one, so a property the
+    // dashboard relies on is never traded for one that cannot be read.
+    let gscUrl = w.gsc_site_url, gscKept = '';
+    if (site.gsc_site_url === `sc-domain:${w.domain}`) gscUrl = site.gsc_site_url;
+    else if (site.gsc_site_url && site.gsc_site_url !== w.gsc_site_url) {
+      const reads = await defaultGscReader();
+      let can = await reads(w.gsc_site_url);
+      // No answer (a busy or dropped line) says nothing about the
+      // property, so it is asked twice more before giving up.
+      for (let i = 0; can === null && i < 2; i++) {
+        await new Promise(r => setTimeout(r, 4000));
+        can = await reads(w.gsc_site_url);
+      }
+      if (!can) { gscUrl = site.gsc_site_url; gscKept = can === false ? 'refused' : 'no answer'; }
+    }
+    const { gscAuth } = await import('./gsc.js');
+    const was = (old, value) => (old && old !== value ? ` (it was ${old})` : '');
+    const lines = [
+      `Report frequency: weekly${was(site.report_frequency, 'weekly')}. The weekly report takes the place of the monthly one for this site.`,
+      `Next report: ${next}.`,
+      `Delivery: Preview, so reports come to you only${site.delivery_live ? ' (it was Live)' : ''}.`,
+      `Key searches: ${w.target_keywords.split(',').length} set.`,
+      site.weekly_notes ? '"What we did this week": left as you had it.' : '"What we did this week": set for the first week.',
+      `Google Analytics property: ${w.ga4_property_id}${was(site.ga4_property_id, w.ga4_property_id)}.`,
+      gscKept === 'refused'
+        ? `Search Console property: left as ${gscUrl}, because Google does not let Pulse read ${w.gsc_site_url}. Pulse reads Search Console as ${gscAuth().subject}: add that address as a user on ${w.gsc_site_url} if the report should be built from it.`
+        : gscKept
+          ? `Search Console property: left as ${gscUrl}. Google did not answer when Pulse tried ${w.gsc_site_url}, so it was not swapped in. To use it, put it in the Search Console box on the site form.`
+          : `Search Console property: ${gscUrl}${was(site.gsc_site_url, gscUrl)}.`,
+      `Fathom site: ${w.fathom_site_id}${was(site.fathom_site_id, w.fathom_site_id)}.`,
+    ];
+    db.prepare(`UPDATE sites SET report_frequency = 'weekly', next_report_at = ?, delivery_live = 0, target_keywords = ?, weekly_notes = ?,
+      ga4_property_id = ?, gsc_site_url = ?, fathom_site_id = ? WHERE id = ?`)
+      .run(next, w.target_keywords, site.weekly_notes || w.weekly_notes, w.ga4_property_id, gscUrl, w.fathom_site_id, site.id);
+    // A list that is absent from the auto register reads as the owner's
+    // own, so deriveTargetKeywords() never rewrites it.
+    try {
+      const auto = JSON.parse(getSetting('target_keywords_auto') || '{}');
+      if (auto[w.domain] !== undefined) { delete auto[w.domain]; setSetting('target_keywords_auto', JSON.stringify(auto)); }
+    } catch { /* no register yet */ }
+    // A verdict on which website a source is recording belongs to the id
+    // it was worked out for. Where the id has changed, the old verdict is
+    // dropped and the hourly check writes a fresh one.
+    try {
+      const verdicts = JSON.parse(getSetting('source_integrity') || '{}');
+      const v = verdicts[w.domain];
+      if (v) {
+        if (String(site.ga4_property_id || '') !== w.ga4_property_id) delete v.ga;
+        if (String(site.fathom_site_id || '') !== w.fathom_site_id) delete v.fathom;
+        setSetting('source_integrity', JSON.stringify(verdicts));
+      }
+    } catch { /* no verdicts yet */ }
+    state.lines = lines;
+    save();
+    site = find();
+    console.log('[ops] weekly rankings: settings written for', w.domain);
+  }
+
+  // The preview: tried on three boots at most.
+  if (!state.preview && (state.tries || 0) < 3) {
+    state.tries = (state.tries || 0) + 1;
+    save();
+    const { runReport } = await import('./reporter.js');
+    const result = await runReport(site, { trigger: 'manual', ownerOnly: true, period: w.preview });
+    if (result.ok) state.preview = { period: result.periodText, notes: [...(result.check?.holds || []), ...(result.check?.notes || [])] };
+    else state.error = String(result.error || 'unknown').slice(0, 600);
+    save();
+  }
+
+  const { sendAlert } = await import('./monitor.js');
+  const settings = ['What was set:', ...state.lines.map(l => `- ${l}`)];
+  if (state.preview) {
+    await sendAlert(`weekly-setup:${w.domain}`, `WEEKLY RANKINGS: ${site.client_name} is set up`, [
+      `${site.client_name} is now on the weekly Google rankings report.`, '',
+      ...settings, '',
+      `Preview: the report (${state.preview.period}) has been sent to you only, with the PDF. It is also in the console under ${site.client_name}, History.`,
+      ...(state.preview.notes.length ? ['', 'From its sense check:', ...state.preview.notes.map(n => `- ${n}`)] : []),
+    ].join('\n'), { once: true });
+    state.told = true;
+    save();
+  } else {
+    await sendAlert(`weekly-setup-failed:${w.domain}:${state.tries}`, `REPORT NOT MADE: ${site.client_name} weekly rankings preview`, [
+      `${site.client_name} is set to the weekly Google rankings report, but its preview could not be made.`, '',
+      `Reason: ${state.error || 'unknown'}`, '',
+      ...settings, '',
+      (state.tries || 0) < 3 ? 'Pulse will try again the next time it restarts.' : 'Pulse has tried three times and will not try again by itself. Use "Send report now" on the site once the cause is fixed.',
+    ].join('\n'), { once: true }).catch(() => {});
+  }
+}
+
 // Search Console wiring gets completed hands-off, hourly, idempotently.
 // GA4: adopt an existing property whose web stream matches the domain, or
 // CREATE property + web stream in the agency's GA account (delegated).
@@ -2244,6 +2383,7 @@ export function scheduleOpsSweep() {
     // minutes after boot, so look soon after that, then again, then hourly.
     for (const ms of [330_000, 480_000, 780_000]) setTimeout(() => sendTrackingCodeWhenReady().catch(e => console.error('[ops] tracking code:', e.message)), ms);
     setTimeout(() => sendButtonCatchUp().catch(e => console.error('[ops] send button catch-up:', e.message)), 100_000);
+    setTimeout(() => weeklyRankingsSetup().catch(e => console.error('[ops] weekly rankings setup:', e.message)), 130_000);
     cron.schedule('57 * * * *', () => sendTrackingCodeWhenReady().catch(e => console.error('[ops] tracking code:', e.message)), { timezone: config.timezone, noOverlap: true });
   } catch (e) { console.error('[onboard] schedule failed:', e.message); }
   setTimeout(() => onboardNewSites().catch(e => console.error('[onboard]', e.message)), 240_000);

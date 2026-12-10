@@ -122,6 +122,67 @@ export async function fetchSources(propertyId, start, end, limit = 250) {
   }));
 }
 
+// The weekly rankings report: this week and last week in one request
+// each. Returns visits that arrived from a search engine (the Organic
+// Search channel) and key events by name, as { cur, prev } pairs.
+//
+// Read as the robot first, like every other report. A property the robot
+// was never added to is then read as the owner (the same delegated,
+// read-only access Search Console uses), so a site whose Analytics the
+// owner can open works without anyone granting anything. When both are
+// refused the error names the two addresses, so the owner knows exactly
+// who needs access.
+//
+// since: a date well before both weeks. Key events are then also added up
+// from that date to the end of this week ("recent"), which is how a
+// property that has no key events set up at all is told apart from one
+// that simply had a week without any.
+export async function fetchWeekPair(propertyId, cur, prev, { owner = '', since = '' } = {}) {
+  const dateRanges = [{ startDate: cur.start, endDate: cur.end, name: 'cur' }, { startDate: prev.start, endDate: prev.end, name: 'prev' }];
+  const eventRanges = since ? [...dateRanges, { startDate: since, endDate: cur.end, name: 'recent' }] : dateRanges;
+  const bodies = [
+    { dateRanges, dimensions: [{ name: 'sessionDefaultChannelGroup' }], metrics: [{ name: 'sessions' }], limit: 100 },
+    { dateRanges: eventRanges, dimensions: [{ name: 'eventName' }], metrics: [{ name: 'keyEvents' }], limit: 250 },
+  ];
+  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${propertyId}:runReport`;
+  const run = auth => Promise.all(bodies.map(data => googleRequest({ url, method: 'POST', data }, auth)));
+  let reports;
+  try {
+    reports = await run(undefined);
+  } catch (err) {
+    if (!owner) throw err;
+    try {
+      reports = await run({ scopes: ['https://www.googleapis.com/auth/analytics.readonly'], subject: owner });
+    } catch (second) {
+      throw new Error(`as the robot: ${String(err.message || err).slice(0, 140)}; as ${owner}: ${String(second.message || second).slice(0, 140)}`);
+    }
+  }
+  // With more than one date range Google adds a "dateRange" column to
+  // every row.
+  const table = rep => {
+    const at = (rep.dimensionHeaders || []).findIndex(h => h.name === 'dateRange');
+    return (rep.rows || []).map(r => ({
+      name: r.dimensionValues?.[0]?.value || '',
+      range: r.dimensionValues?.[at < 0 ? 1 : at]?.value || 'cur',
+      value: Number(r.metricValues?.[0]?.value || 0),
+    }));
+  };
+  const sum = (rows, range, test = () => true) => rows.filter(r => r.range === range && test(r.name)).reduce((a, r) => a + r.value, 0);
+  const channels = table(reports[0]), events = table(reports[1]);
+  const organic = name => name === 'Organic Search';
+  const named = test => [...new Set(events.filter(e => e.value > 0 && test(e.range)).map(e => e.name))];
+  return {
+    organic: { cur: sum(channels, 'cur', organic), prev: sum(channels, 'prev', organic) },
+    sessions: { cur: sum(channels, 'cur'), prev: sum(channels, 'prev') },
+    // recent is null when no longer look back was asked for.
+    keyEvents: { cur: sum(events, 'cur'), prev: sum(events, 'prev'), recent: since ? sum(events, 'recent') : null },
+    // The key events behind the two weekly figures, and every one seen in
+    // the longer look back, so the owner can see what is being counted.
+    keyEventNames: named(r => r !== 'recent'),
+    recentKeyEventNames: named(r => r === 'recent'),
+  };
+}
+
 // Quick connectivity check used by the admin "test connection" button.
 export async function testConnection(propertyId) {
   await fetchOverview(propertyId, '7daysAgo', 'yesterday');

@@ -249,6 +249,45 @@ export async function fathomReferrers(fathomSiteId, start, end, limit = 100) {
   return rows(d).map(r => ({ host: String(r.referrer_hostname || ''), visits: num(r.visits) })).filter(r => r.host);
 }
 
+// ---- Events (enquiries), for the weekly rankings report ----
+// Fathom knows an event by its name within a site ("Phone tap"). These
+// need no cookies, so they count every visitor, including the ones who
+// turn Google Analytics down.
+
+// Every event name this site has ever recorded, exactly as Fathom holds
+// it. Fathom lists them by name, up to 1,000 at a time, and the last name
+// on a page is the marker for the next page.
+export async function listEvents(fathomSiteId) {
+  const names = [];
+  let after = null, guard = 0;
+  do {
+    const d = await fathomGet(`/sites/${encodeURIComponent(fathomSiteId)}/events`, { starting_after: after });
+    const page = rows(d).map(e => String(e?.name ?? '')).filter(n => n.trim());
+    names.push(...page);
+    after = d?.has_more && page.length ? page[page.length - 1] : null;
+  } while (after && ++guard < 10);
+  return names;
+}
+
+// How many times one event happened on each day from `from` to `to`.
+// Days with none are left out by Fathom. Returns [{ date, count }],
+// oldest first.
+export async function eventDaily(fathomSiteId, name, from, to) {
+  const d = await fathomGet('/aggregations', {
+    entity: 'event', site_id: fathomSiteId, entity_name: name, aggregates: 'conversions',
+    date_from: dt(from), date_to: dt(to, true), date_grouping: 'day', limit: 1000, timezone: 'Europe/London',
+  });
+  const all = rows(d);
+  const days = all
+    .map(r => ({ date: String(r.date || r.date_formatted || r.timestamp || '').slice(0, 10), count: num(r.conversions) }))
+    .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.count > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  // Counts that arrive without a day Pulse can read must not pass for
+  // "no enquiries": say so, and the report falls back with a warning.
+  if (!days.length && all.some(r => num(r.conversions) > 0)) throw new Error(`Fathom sent counts for "${name}" without dates Pulse can read`);
+  return days;
+}
+
 export async function testConnection() {
   await listSites();
   return true;
