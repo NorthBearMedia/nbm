@@ -1235,3 +1235,16 @@ body {
 .allAccordions .panel .content a:hover {
   text-decoration-thickness: 2px;
 }
+
+/* NBM 1.3.10: hero buttons follow the title. On left-aligned heroes (the branch pages)
+   they were centred under left-aligned text. */
+.introduction .innerIntro .wrapper .titleWrapper:has(h1:not(.Yes)) + .buttonsWrap {
+  align-items: flex-start;
+  margin-left: -10px;
+}
+@media only screen and (min-width: 768px) {
+  .introduction .innerIntro .wrapper .titleWrapper:has(h1:not(.Yes)) + .buttonsWrap {
+    justify-content: flex-start;
+    align-items: center;
+  }
+}
