@@ -13,6 +13,10 @@ import { getAppUrl } from './runtime-config.js';
 import { isWeeklyRankings, isWeek, lastFullWeek, spanText, gatherWeeklyRankings, weeklyCheck } from './weekly-rankings.js';
 import { buildWeeklyPdf, generateWeeklyPdf } from './weekly-pdf.js';
 
+// The line History shows on a report the owner sent with the Send button.
+// It is also how such a row is told from one released in the console.
+const SENT_BY_BUTTON = 'Sent to the client with the email button';
+
 function slug(s) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'site';
 }
@@ -79,11 +83,17 @@ export async function releaseBySendLink(token) {
     try { stored = JSON.parse(report.client_email || 'null'); } catch { /* none kept */ }
     if (stored?.html && stored.to?.length) {
       await sendStoredReport({ ...stored, to: recipients }, readFileSync(join(config.reportsDir, report.pdf_path)));
+      // A weekly page that has now gone to the client: its notes count as
+      // used for that week. Bookkeeping only, so a fault here must never
+      // read as a failed send and hand the button back for a second go.
+      try {
+        if (typeof stored.notes === 'string') rememberNotes(site, { notes: stored.notes ? stored.notes.split('\n') : [] }, { end: report.period_end });
+      } catch (e) { console.error(`[report] could not record the notes sent for ${site.client_name}: ${e.message}`); }
     } else {
       const again = await runReport(site, { trigger: 'manual', toClient: true, period: { start: report.period_start, end: report.period_end, label: report.period_label } });
       if (!again.ok) throw new Error(again.error);
     }
-    const note = `Sent to the client with the email button on ${formatDate(new Date().toISOString().slice(0, 10))}.`;
+    const note = `${SENT_BY_BUTTON} on ${formatDate(new Date().toISOString().slice(0, 10))}.`;
     db.prepare('UPDATE reports SET sent_to = ?, error = ? WHERE id = ?')
       .run(recipients.map(e => `RELEASED→${e}`).join(', '), [report.error, note].filter(Boolean).join(' || ').slice(0, 1500), report.id);
     console.log(`[report] released by the owner's Send button: ${site.client_name} (${report.period_label})`);
@@ -100,6 +110,10 @@ export async function releaseBySendLink(token) {
 // "What we did this week" is written by hand, so it can be left over from
 // the week before. The notes each site's last report carried are kept, and
 // a later week that would repeat them word for word is held for the owner.
+// A report counts here when it ran on schedule or reached the client. A
+// copy the owner sent himself to look at does not: he may be trying next
+// week's notes on last week's report, and that must not get the next
+// scheduled report held for repeating them.
 function notesUsed() {
   try { return JSON.parse(getSetting('weekly_notes_used') || '{}'); } catch { return {}; }
 }
@@ -124,8 +138,12 @@ async function runWeeklyReport(site, { trigger, period, ownerOnly, toClient }) {
     periodText = data.period.text;
     if (data.search.empty) throw new Error('Google showed this site in no searches in the week, so there is nothing to report.');
     // The first weekly report a client receives says what it is.
+    // A row marked RELEASED only reached the client if the Send button
+    // sent it: a held report let go from the console on a Preview site
+    // makes another owner copy and is marked the same way.
     data.first = !db.prepare(`SELECT 1 FROM reports WHERE site_id = ? AND status = 'sent' AND pdf_path LIKE '%-google-rankings-%'
-      AND period_end < ? AND sent_to NOT LIKE 'TEST→%' AND sent_to NOT LIKE 'HELD→%' LIMIT 1`).get(site.id, week.end);
+      AND period_end < ? AND sent_to NOT LIKE 'TEST→%' AND sent_to NOT LIKE 'HELD→%'
+      AND (sent_to NOT LIKE 'RELEASED→%' OR error LIKE '%${SENT_BY_BUTTON}%') LIMIT 1`).get(site.id, week.end);
     const check = weeklyCheck(data, { staleNotes: notesAreStale(site, data, week) });
     const { buffer: pdf, notesCut } = await buildWeeklyPdf(data);
     if (notesCut) check.notes.push('The "What we did this week" notes are too long to fit on the page, so the end of them is cut off. Shorten them in the site settings.');
@@ -143,12 +161,12 @@ async function runWeeklyReport(site, { trigger, period, ownerOnly, toClient }) {
     }
     const ownerCopy = sentTo.some(t => /^(HELD|TEST)→/.test(t));
     const kept = ownerCopy && storedName
-      ? JSON.stringify({ subject: parts.subject, html: parts.html(''), text: parts.text, to: site.contact_emails.split(',').map(e => e.trim()).filter(Boolean), filename })
+      ? JSON.stringify({ subject: parts.subject, html: parts.html(''), text: parts.text, to: site.contact_emails.split(',').map(e => e.trim()).filter(Boolean), filename, notes: data.notes.join('\n') })
       : '';
     db.prepare(`INSERT INTO reports (site_id, period_start, period_end, period_label, pdf_path, sent_to, trigger_type, status, error, client_email)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`)
       .run(site.id, week.start, week.end, periodText, storedName, sentTo.join(', '), trigger, checkSummary(check, held), kept);
-    rememberNotes(site, data, week);
+    if (trigger === 'scheduled' || !ownerCopy) rememberNotes(site, data, week);
     console.log(`[report] ${held ? 'HELD' : 'sent'} weekly rankings ${site.client_name} (${periodText}) → ${sentTo.length} recipient(s)${ownerCopy && !held ? ' [preview to owner]' : ''}`);
     return { ok: true, sentTo, periodText, warnings: data.warnings, held, check };
   } catch (err) {

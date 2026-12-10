@@ -13,6 +13,7 @@ import * as gscApi from './gsc.js';
 import * as ga4Api from './ga4.js';
 import * as fathomApi from './fathom.js';
 import { getFathomToken, getGoogleServiceAccount } from './runtime-config.js';
+import { getSetting } from '../database.js';
 
 const nf = new Intl.NumberFormat('en-GB');
 const n0 = v => nf.format(Math.round(v || 0));
@@ -89,11 +90,12 @@ function editDistance(a, b) {
 
 // A brand search names the business: its name run together as one word,
 // or the name in its web address, allowing for typing slips ("stedplan")
-// and a stray space ("stead plan"). Long names allow two slips, shorter
-// ones one, and names under five letters are left out because ordinary
-// words sit too close to them. One word of a longer name is not enough:
-// a dealer named after the make it sells would otherwise have every
-// search for that make counted as a search for the dealer.
+// and for spaces ("stead plan", "north bear media"): every run of
+// neighbouring words in the search is tried as one word. Long names allow
+// two slips, shorter ones one, and names under five letters are left out
+// because ordinary words sit too close to them. One word of a longer name
+// is not enough: a dealer named after the make it sells would otherwise
+// have every search for that make counted as a search for the dealer.
 export function brandMatcher(site) {
   const name = String(site?.client_name || site?.clientName || '').toLowerCase();
   const host = String(site?.domain || '').toLowerCase().replace(/^www\./, '').split('.')[0] || '';
@@ -101,7 +103,10 @@ export function brandMatcher(site) {
   if (!brands.length) return () => false;
   return query => {
     const t = tokens(query);
-    const candidates = [...t, ...t.slice(1).map((w, i) => t[i] + w)];
+    const candidates = [];
+    for (let i = 0; i < t.length; i++) {
+      for (let j = i, run = ''; j < t.length && j < i + 6; j++) candidates.push(run += t[j]);
+    }
     return brands.some(b => {
       const slips = b.length >= 8 ? 2 : 1;
       return candidates.some(w => w.length >= b.length - slips && w.length <= b.length + slips && editDistance(w, b) <= slips);
@@ -142,11 +147,14 @@ export function scoreKeywords({ keywords, isBrand, cur, prev, curPages = [] }) {
 }
 
 // Other searches that moved most. Both weeks need at least ten showings:
-// a "jump" that rests on two showings is noise, not news.
-export function findMovers(cur, prev, isBrand) {
+// a "jump" that rests on two showings is noise, not news. A search that
+// belongs to one of the key searches is left out: it is already counted
+// in that row above, and would show here with a different position.
+export function findMovers(cur, prev, isBrand, keywords = []) {
   const before = new Map(prev.map(r => [r.query, r]));
+  const isKey = query => keywords.some(k => phraseMatches(query, k));
   const moved = cur
-    .filter(r => !isBrand(r.query) && r.impressions >= 10 && (before.get(r.query)?.impressions || 0) >= 10)
+    .filter(r => !isBrand(r.query) && !isKey(r.query) && r.impressions >= 10 && (before.get(r.query)?.impressions || 0) >= 10)
     .map(r => ({ query: r.query, position: r.position, prevPosition: before.get(r.query).position, movement: before.get(r.query).position - r.position, impressions: r.impressions }));
   return {
     up: moved.filter(m => m.movement >= 1).sort((a, b) => b.movement - a.movement).slice(0, 3),
@@ -233,18 +241,29 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
     firstWeek: !hadLastWeek,
   };
   data.keywords = scoreKeywords({ keywords, isBrand, cur, prev, curPages });
-  data.movers = findMovers(cur, prev, isBrand);
+  data.movers = findMovers(cur, prev, isBrand, keywords);
+
+  // A source Pulse has shown, from the website names it records, to be
+  // carrying another website's visits is left out, as in the full report.
+  let integrity = {};
+  try { integrity = JSON.parse(getSetting('source_integrity') || '{}')[String(site.domain || '').toLowerCase().replace(/^www\./, '')] || {}; } catch { /* no verdicts yet */ }
+  const elsewhere = v => (v?.hosts || []).join(', ') || 'another website';
 
   // Visits from search, as Google Analytics counts them.
-  let keyEvents = null;
-  if (site.ga4_property_id) {
+  let keyEvents = null, keyNames = [];
+  if (site.ga4_property_id && ['mismatch', 'dev-only'].includes(integrity.ga?.status)) {
+    warnings.push(`Google Analytics property ${site.ga4_property_id} is recording visits for ${elsewhere(integrity.ga)}, not this site, so its figures are left out.`);
+  } else if (site.ga4_property_id) {
     try {
-      const ga = await ga4.fetchWeekPair(site.ga4_property_id, { start, end: win.dataEnd }, win.prev, { owner });
+      const ga = await ga4.fetchWeekPair(site.ga4_property_id, { start, end: win.dataEnd }, win.prev, { owner, since: addDays(win.prev.start, -76) });
       data.visits = { organic: ga.organic.cur, prevOrganic: ga.sessions.prev > 0 ? ga.organic.prev : null };
-      // No sessions at all means the property is not recording, so its
+      // No sessions at all means the property is not recording, and no key
+      // event in about three months means none is set up. Either way its
       // "0 enquiries" would be an empty reading, not a count.
-      if (ga.sessions.cur > 0 || ga.sessions.prev > 0) keyEvents = ga.keyEvents;
-      else { data.visits = null; warnings.push(`Google Analytics property ${site.ga4_property_id} recorded no visits in either week, so its figures are left out.`); }
+      const everCounted = (ga.keyEvents.recent ?? ga.keyEvents.cur + ga.keyEvents.prev) > 0;
+      if (!(ga.sessions.cur > 0 || ga.sessions.prev > 0)) { data.visits = null; warnings.push(`Google Analytics property ${site.ga4_property_id} recorded no visits in either week, so its figures are left out.`); }
+      else if (!everCounted) warnings.push(`Google Analytics property ${site.ga4_property_id} has recorded no key events in the last three months, so it has no enquiry count to give.`);
+      else { keyEvents = ga.keyEvents; keyNames = ga.keyEventNames?.length ? ga.keyEventNames : ga.recentKeyEventNames || []; }
     } catch (err) {
       const robot = getGoogleServiceAccount()?.client_email || 'the Pulse robot';
       warnings.push(`Pulse could not read Google Analytics property ${site.ga4_property_id} (${short(err, 220)}). In Analytics open Admin, Property access management, and give Viewer access to ${robot} or to ${owner}.`);
@@ -252,25 +271,38 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
   } else warnings.push('No Google Analytics property is set for this site, so "Search visits in Analytics" is left out.');
 
   // Enquiries. Fathom's events are the count whenever they have anything
-  // for these days. Analytics key events stand in only when Fathom has
-  // nothing: its counting had not begun by then, or it counted none in
-  // these days while Analytics did.
-  let fathomFrom = null, fathomQuiet = false;
-  if (getFathomToken() && site.fathom_site_id) {
+  // for the days in question. Analytics key events stand in only when
+  // Fathom has nothing: its counting had not begun by then, or it counted
+  // none in those days while Analytics did.
+  let f = null;
+  if (getFathomToken() && site.fathom_site_id && integrity.fathom?.status === 'mismatch') {
+    warnings.push(`Fathom site ${site.fathom_site_id} is recording visits for ${elsewhere(integrity.fathom)}, not this site, so its enquiry events are left out.`);
+  } else if (getFathomToken() && site.fathom_site_id) {
     try {
-      const f = await fathomEnquiries(fathom, site.fathom_site_id, win, today);
-      if (f && f.first > win.dataEnd) fathomFrom = f.first;
-      else if (f && f.count === 0 && keyEvents?.cur > 0) fathomQuiet = true;
-      else if (f) {
-        const fairCompare = f.first <= win.prev.start;
-        data.enquiries = { source: 'fathom', count: f.count, prevCount: fairCompare ? f.prevCount : null, began: fairCompare ? null : f.first, parts: f.parts };
-      }
+      f = await fathomEnquiries(fathom, site.fathom_site_id, win, today);
     } catch (err) {
       warnings.push(`Pulse could not read enquiry events from Fathom site ${site.fathom_site_id} (${short(err)}). The Fathom API key in Pulse has to belong to the Fathom account that owns that site: Fathom, Settings, API.`);
     }
   }
-  if (!data.enquiries && keyEvents) {
-    data.enquiries = { source: 'ga4', count: keyEvents.cur, prevCount: keyEvents.prev, began: null, parts: [], fathomFrom, fathomQuiet };
+  // The same rule decides this week and last week, so last week's source
+  // is known without keeping a record of it. Two weeks are only compared
+  // when both were counted the same way; otherwise "3 last week" here
+  // could contradict the number last week's report printed.
+  const countedBy = (lastDay, fathomCount, analyticsCount) =>
+    (f && f.first <= lastDay && (fathomCount > 0 || !(analyticsCount > 0)) ? 'fathom' : keyEvents ? 'ga4' : null);
+  const nowBy = countedBy(win.dataEnd, f?.count, keyEvents?.cur);
+  const thenBy = countedBy(win.prev.end, f?.prevCount, keyEvents?.prev);
+  if (nowBy === 'fathom') {
+    const fullWeekBefore = f.first <= win.prev.start;
+    const alike = fullWeekBefore && thenBy === 'fathom';
+    data.enquiries = { source: 'fathom', count: f.count, prevCount: alike ? f.prevCount : null, began: fullWeekBefore ? null : f.first,
+      mixed: fullWeekBefore && thenBy === 'ga4', parts: f.parts };
+  } else if (nowBy === 'ga4') {
+    const begun = Boolean(f && f.first <= win.dataEnd);
+    data.enquiries = { source: 'ga4', count: keyEvents.cur, prevCount: thenBy === 'ga4' ? keyEvents.prev : null, began: null,
+      mixed: thenBy === 'fathom', parts: [], events: keyNames,
+      // Fathom's side of the story, for the notes and the sense check.
+      fathomFrom: f && !begun ? f.first : null, fathomQuiet: begun, fathomPrevCount: f && f.first <= win.prev.end ? f.prevCount : null };
   }
   return data;
 }
@@ -311,7 +343,7 @@ export function weeklyCells(data) {
   if (data.visits) cells.push({ label: 'Search visits in Analytics', value: n0(data.visits.organic), note: weekChange(data.visits.organic, data.visits.prevOrganic), sub: versus(data.visits.prevOrganic) });
   const e = data.enquiries;
   if (e) {
-    const from = e.began && e.began > data.period.start ? `Counted from ${formatDate(e.began, { day: 'numeric', month: 'short' })}` : e.began ? 'First full week counted' : '';
+    const from = e.began && e.began > data.period.start ? `Counted from ${formatDate(e.began, { day: 'numeric', month: 'short' })}` : e.began ? 'First full week counted' : e.mixed ? 'Not compared' : '';
     cells.push({ label: 'Enquiries', value: n0(e.count), note: from ? { kind: 'level', text: from } : weekChange(e.count, e.prevCount), sub: from ? '' : versus(e.prevCount) });
   }
   return cells;
@@ -321,14 +353,16 @@ export function enquiryNote(data) {
   const e = data.enquiries;
   if (!e) return '';
   const day = iso => formatDate(iso, { day: 'numeric', month: 'long', year: 'numeric' });
+  // Two weeks counted in different ways are never set side by side.
+  const unlike = e.mixed ? ' The week before was counted a different way, so the two are not compared.' : '';
   if (e.source === 'fathom') {
     const what = 'Enquiries are forms sent, phone number taps and email taps, counted without cookies so every visitor is included.';
     if (e.began && e.began > data.period.start) return `${what} This counting began on ${day(e.began)}, so the figure covers from that date.`;
     if (e.began) return `${what} This counting began on ${day(e.began)}, so there is no full week before it to compare with yet.`;
-    return what;
+    return what + unlike;
   }
   const ga = 'Enquiries are counted by Google Analytics here, which only sees visitors who accept cookies, so the true number is likely to be higher.';
-  return e.fathomFrom ? `${ga} From ${day(e.fathomFrom)} forms sent, phone taps and email taps are counted without cookies, and later reports use that fuller count.` : ga;
+  return e.fathomFrom ? `${ga} From ${day(e.fathomFrom)} forms sent, phone taps and email taps are counted without cookies, and later reports use that fuller count.` : ga + unlike;
 }
 
 // The sentences shared by the email and the page.
@@ -384,22 +418,35 @@ export function weeklyCheck(data, { staleNotes = false } = {}) {
     holds.push(`Clicks from Google fell from ${n0(s.prevClicks)} to ${n0(s.clicks)} in a week. Check Search Console for a penalty, a noindex tag or a property mix-up before the client reads it.`);
   }
   if (staleNotes) holds.push('"What we did this week" still carries the notes from an earlier week\'s report. Update them in the site settings, or clear them, before this goes out.');
+  const e = data.enquiries;
+  // A count that needs no cookies does not fall to nothing in a week
+  // while Analytics still sees enquiries, unless its tracking has stopped.
+  if (!p.partial && e?.source === 'ga4' && e.fathomQuiet && e.fathomPrevCount > 0) {
+    holds.push(`Fathom counted no enquiries this week after ${n0(e.fathomPrevCount)} the week before, while Google Analytics recorded ${n0(e.count)}. The enquiry tracking on the site may have stopped: check the forms and the phone and email links. As it stands the report uses the Analytics count.`);
+  }
   const story = weeklyStory(data);
-  // The owner's own notes are left out of this check: they are printed
-  // as written.
-  const text = [story.standfirst, ...story.lines, enquiryNote(data)].join('\n');
+  // The wording is checked for a figure that failed to fill in. The
+  // client's name and the owner's notes are kept out of that check: a
+  // business called Infinity Motors is not a broken number, and the notes
+  // are printed as written.
+  const plain = weeklyStory({ ...data, site: { ...data.site, clientName: 'the business' } });
+  const text = [plain.standfirst, ...plain.lines, enquiryNote(data)].join('\n');
   const broken = text.match(/\b(undefined|NaN|\[object Object\]|Infinity)\b/);
   if (broken) holds.push(`The report text contains "${broken[1]}", which means a figure failed to fill in.`);
 
   if (p.partial) notes.push(`Part week: this covers ${spanText(p.start, p.dataEnd)} only, set against the same ${p.days === 1 ? 'day' : `${p.days} days`} of the week before. The last day or two can still rise as Google finishes counting.`);
   if (s.firstWeek) notes.push('Search Console has nothing for the week before, so no comparisons are shown.');
   notes.push(...data.warnings);
-  const e = data.enquiries;
   if (!e) notes.push('No enquiry count is available yet (no enquiry events in Fathom and no key events in Google Analytics), so that figure is left out.');
-  else if (e.source === 'ga4') notes.push(e.fathomFrom ? `Enquiries come from Google Analytics key events this time: Fathom's enquiry events only began on ${e.fathomFrom}, after these days.`
-    : e.fathomQuiet ? 'Fathom counted no enquiry events in these days, so the enquiries figure comes from Google Analytics key events instead. If none at all looks wrong, check that the forms and the phone and email links on the site still record.'
-    : 'Enquiries come from Google Analytics key events: Fathom has no enquiry events for this site yet.');
-  else if (e.began) notes.push(`Fathom enquiry events began on ${e.began}, and the report says so.`);
+  else if (e.source === 'ga4') {
+    // Every key event on the property is counted, so the owner is shown
+    // which ones they are.
+    const which = e.events?.length ? ` (${e.events.slice(0, 4).map(x => `"${x}"`).join(', ')}${e.events.length > 4 ? ' and others' : ''})` : '';
+    notes.push(e.fathomFrom ? `Enquiries come from Google Analytics key events${which} this time: Fathom's enquiry events only began on ${e.fathomFrom}, after these days.`
+      : e.fathomQuiet ? `Fathom counted no enquiry events in these days, so the enquiries figure comes from Google Analytics key events${which} instead. If none at all looks wrong, check that the forms and the phone and email links on the site still record.`
+      : `Enquiries come from Google Analytics key events${which}: Fathom has no enquiry events for this site yet.`);
+  } else if (e.began) notes.push(`Fathom enquiry events began on ${e.began}, and the report says so.`);
+  if (e?.mixed) notes.push('This week and the week before had their enquiries counted in different ways (one by Fathom, one by Google Analytics), so the report shows this week\'s figure without a comparison.');
   if (!data.notes.length) notes.push('There are no "What we did this week" notes for this site, so that box is left out. Add them in the site settings.');
   if (story.total && !story.showing) notes.push('None of the key searches showed in Google at all this week.');
   return { outcome: holds.length ? 'hold' : 'pass', holds, notes, reviewedBy: 'rules', swapped: false };

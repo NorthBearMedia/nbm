@@ -90,7 +90,8 @@ function rankTable(doc, y, data, d) {
   for (const k of data.keywords) {
     line(doc, k.keyword, cSearch.x, y + ty, { font: 'semi', size: 9, color: th.fg, width: cSearch.w - 8 });
     if (k.position == null) {
-      const text = k.prevPosition == null ? "Not in Google's results yet" : `Not in Google's results this week (was ${k.prevPosition.toFixed(1)})`;
+      // Both wordings are measured to fit the two columns they span.
+      const text = k.prevPosition == null ? "Not in Google's results yet" : `Not showing this week (was ${k.prevPosition.toFixed(1)})`;
       line(doc, text, cPos.x + 4, y + ty + 0.4, { font: 'reg', size: 8.5, color: th.quiet, width: cPos.w + numRight(cChange) - 4, align: 'right' });
     } else {
       line(doc, k.position.toFixed(1), cPos.x, y + ty, { font: 'semi', size: 9, color: th.fg, width: posRight, align: 'right' });
@@ -139,7 +140,7 @@ function moversBlock(doc, x, y, w, data, d, draw) {
     }
     y += rowH;
   }
-  const foot = 'Searches without your name, shown at least 10 times in both weeks.';
+  const foot = 'Searches outside the list above and without your name, shown at least 10 times in both weeks.';
   y += 5;
   return y + (draw ? para(doc, foot, x, y, { size: d.small, width: w, lineGap: 1.5, color: th.quiet }) : paraH(doc, foot, { size: d.small, width: w, lineGap: 1.5 }));
 }

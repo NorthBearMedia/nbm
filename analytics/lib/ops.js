@@ -1174,8 +1174,20 @@ export async function weeklyRankingsSetup() {
   try { state = JSON.parse(getSetting('weekly_rankings_setup') || '{}'); } catch { /* start fresh */ }
   const save = () => setSetting('weekly_rankings_setup', JSON.stringify(state));
   const find = () => db.prepare("SELECT * FROM sites WHERE active = 1 AND lower(replace(domain,'www.','')) = ?").get(w.domain);
+  if (state.told) return;
   let site = find();
-  if (!site || state.told) return;
+  if (!site) {
+    // Say so once and stop. Left waiting, the set-up would fire on some
+    // later restart, over whatever had been set by hand in between.
+    const { sendAlert } = await import('./monitor.js');
+    await sendAlert(`weekly-setup-missing:${w.domain}`, `WEEKLY RANKINGS: ${w.domain} was not set up`, [
+      `Pulse has no active site for ${w.domain}, so the weekly Google rankings report was not set up for it and nothing was changed.`, '',
+      'Once the site is in Pulse and active, set it to Weekly, with its key searches and notes, in the site form.',
+    ].join('\n'), { once: true });
+    state.told = true;
+    save();
+    return;
+  }
 
   if (!state.lines) {
     const now = `${todayISO()} ${new Date().toLocaleTimeString('en-GB', { timeZone: config.timezone, hour: '2-digit', minute: '2-digit' })}`;
@@ -1184,11 +1196,18 @@ export async function weeklyRankingsSetup() {
     // is kept: it covers the same site and more. Any other is swapped for
     // the agreed one only once Pulse has read that one, so a property the
     // dashboard relies on is never traded for one that cannot be read.
-    let gscUrl = w.gsc_site_url, gscKept = false;
+    let gscUrl = w.gsc_site_url, gscKept = '';
     if (site.gsc_site_url === `sc-domain:${w.domain}`) gscUrl = site.gsc_site_url;
     else if (site.gsc_site_url && site.gsc_site_url !== w.gsc_site_url) {
       const reads = await defaultGscReader();
-      if (!(await reads(w.gsc_site_url))) { gscUrl = site.gsc_site_url; gscKept = true; }
+      let can = await reads(w.gsc_site_url);
+      // No answer (a busy or dropped line) says nothing about the
+      // property, so it is asked twice more before giving up.
+      for (let i = 0; can === null && i < 2; i++) {
+        await new Promise(r => setTimeout(r, 4000));
+        can = await reads(w.gsc_site_url);
+      }
+      if (!can) { gscUrl = site.gsc_site_url; gscKept = can === false ? 'refused' : 'no answer'; }
     }
     const { gscAuth } = await import('./gsc.js');
     const was = (old, value) => (old && old !== value ? ` (it was ${old})` : '');
@@ -1199,9 +1218,11 @@ export async function weeklyRankingsSetup() {
       `Key searches: ${w.target_keywords.split(',').length} set.`,
       site.weekly_notes ? '"What we did this week": left as you had it.' : '"What we did this week": set for the first week.',
       `Google Analytics property: ${w.ga4_property_id}${was(site.ga4_property_id, w.ga4_property_id)}.`,
-      gscKept
-        ? `Search Console property: left as ${gscUrl}, because Pulse could not read ${w.gsc_site_url}. Pulse reads Search Console as ${gscAuth().subject}: add that address as a user on ${w.gsc_site_url} if the report should be built from it.`
-        : `Search Console property: ${gscUrl}${was(site.gsc_site_url, gscUrl)}.`,
+      gscKept === 'refused'
+        ? `Search Console property: left as ${gscUrl}, because Google does not let Pulse read ${w.gsc_site_url}. Pulse reads Search Console as ${gscAuth().subject}: add that address as a user on ${w.gsc_site_url} if the report should be built from it.`
+        : gscKept
+          ? `Search Console property: left as ${gscUrl}. Google did not answer when Pulse tried ${w.gsc_site_url}, so it was not swapped in. To use it, put it in the Search Console box on the site form.`
+          : `Search Console property: ${gscUrl}${was(site.gsc_site_url, gscUrl)}.`,
       `Fathom site: ${w.fathom_site_id}${was(site.fathom_site_id, w.fathom_site_id)}.`,
     ];
     db.prepare(`UPDATE sites SET report_frequency = 'weekly', next_report_at = ?, delivery_live = 0, target_keywords = ?, weekly_notes = ?,
@@ -1213,6 +1234,18 @@ export async function weeklyRankingsSetup() {
       const auto = JSON.parse(getSetting('target_keywords_auto') || '{}');
       if (auto[w.domain] !== undefined) { delete auto[w.domain]; setSetting('target_keywords_auto', JSON.stringify(auto)); }
     } catch { /* no register yet */ }
+    // A verdict on which website a source is recording belongs to the id
+    // it was worked out for. Where the id has changed, the old verdict is
+    // dropped and the hourly check writes a fresh one.
+    try {
+      const verdicts = JSON.parse(getSetting('source_integrity') || '{}');
+      const v = verdicts[w.domain];
+      if (v) {
+        if (String(site.ga4_property_id || '') !== w.ga4_property_id) delete v.ga;
+        if (String(site.fathom_site_id || '') !== w.fathom_site_id) delete v.fathom;
+        setSetting('source_integrity', JSON.stringify(verdicts));
+      }
+    } catch { /* no verdicts yet */ }
     state.lines = lines;
     save();
     site = find();
