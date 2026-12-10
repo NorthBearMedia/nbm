@@ -327,7 +327,7 @@ export function enquiryNote(data) {
     if (e.began) return `${what} This counting began on ${day(e.began)}, so there is no full week before it to compare with yet.`;
     return what;
   }
-  const ga = 'Enquiries are counted by Google Analytics here, which only sees visitors who accept cookies, so the true number is higher.';
+  const ga = 'Enquiries are counted by Google Analytics here, which only sees visitors who accept cookies, so the true number is likely to be higher.';
   return e.fathomFrom ? `${ga} From ${day(e.fathomFrom)} forms sent, phone taps and email taps are counted without cookies, and later reports use that fuller count.` : ga;
 }
 
@@ -341,8 +341,11 @@ export function weeklyStory(data) {
   const lines = [];
 
   let lead = `Google sent ${n0(s.clicks)} visitor${s.clicks === 1 ? '' : 's'} to the website ${p.partial ? 'so far this week' : 'this week'}`;
+  // The sentence and the number beside it must agree: a change too small
+  // to call up or down in the row below is not called one here either.
   if (s.prevClicks == null) lead += '.';
   else if (s.clicks === s.prevClicks) lead += `, the same as ${lastWeek}.`;
+  else if (weekChange(s.clicks, s.prevClicks).kind === 'level') lead += `, much the same as the ${n0(s.prevClicks)} ${lastWeek}.`;
   else lead += `, ${s.clicks > s.prevClicks ? 'up' : 'down'} from ${n0(s.prevClicks)} ${lastWeek}.`;
   const ranks = total === 0 ? ''
     : pageOne.length === 0 ? `None of your ${total} key searches is on page one of Google yet.`
