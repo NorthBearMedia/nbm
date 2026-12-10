@@ -1047,7 +1047,7 @@ function ladder(doc, x, y, w, targets) {
     const ry = top + 22 + i * rowH;
     const cy = ry + rowH / 2;
     if (i) hRule(doc, x + pad, ry, w - pad * 2, th.rule, 0.4);
-    line(doc, t.keyword, x + pad, cy - 5.5, { font: 'med', size: 9, color: C.white, width: nameW - 18 });
+    line(doc, t.exact ? `${t.keyword} (exact search)` : t.keyword, x + pad, cy - 5.5, { font: 'med', size: 9, color: C.white, width: nameW - 18 });
     const fx = x + w - pad - figW;
     if (t.position == null) {
       label(doc, 'Not showing yet', fx, cy - 3.5, { color: th.quiet, width: figW, align: 'right', size: 6 });

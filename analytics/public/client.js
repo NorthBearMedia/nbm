@@ -358,6 +358,8 @@ function googleSection(d, ctx) {
     ], 'figs--sm');
 
     const targets = (d.search.targets || []).slice().sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9));
+    // A key search that stands for that one search only, not a family.
+    const exactTag = t => (t.exact ? '<small>that exact search</small>' : '');
     if (targets.length) {
       h += `<div class="panel gap">
         <div class="panel-head"><h2 class="sub">Your key searches</h2>
@@ -371,7 +373,7 @@ function googleSection(d, ctx) {
           </div>
           ${targets.map(t => {
             if (t.position == null) {
-              return `<div class="rung"><div class="rung-kw">${esc(t.keyword)}</div>
+              return `<div class="rung"><div class="rung-kw">${esc(t.keyword)}${exactTag(t)}</div>
                 <div class="track"><span class="zone"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span></div>
                 <div class="rung-pos none">Not showing yet</div>
                 <div class="mv hide-s">${t.prevPosition != null ? 'Dropped out' : ''}</div></div>`;
@@ -381,7 +383,7 @@ function googleSection(d, ctx) {
             // The "before" marker only earns its place when the move is
             // real and far enough along the track not to sit under the square.
             const moved = px != null && t.movement != null && Math.abs(t.movement) >= 0.75 && Math.abs(px - x) > 3.5;
-            return `<div class="rung"><div class="rung-kw">${esc(t.keyword)}</div>
+            return `<div class="rung"><div class="rung-kw">${esc(t.keyword)}${exactTag(t)}</div>
               <div class="track"><span class="zone"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span>
                 ${moved ? `<span class="link" style="left:${Math.min(x, px).toFixed(1)}%;width:${Math.abs(px - x).toFixed(1)}%"></span><span class="ghost" style="left:${px.toFixed(1)}%"></span>` : ''}
                 <span class="dot${t.position <= 10.5 ? ' p1' : ''}" style="left:${x.toFixed(1)}%"></span></div>

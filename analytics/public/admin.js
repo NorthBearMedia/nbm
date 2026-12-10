@@ -558,6 +558,7 @@ function showSiteModal(site = null) {
         <div class="field full"><label>Target keywords (their ideal Google searches)</label>
           <input name="target_keywords" value="${esc(site?.target_keywords)}" placeholder="e.g. care home derby, respite care ripley, dementia care">
           <div class="help">Comma-separated. Reports & dashboard show where they rank for each — including "not appearing yet".</div></div>
+        <div class="full" style="font-size:11px;color:var(--text-muted);margin-top:-8px">A name stands for every search containing those words. Put one in [square brackets] to count that exact search only, for example [man tge]. Up to 15.</div>
 
         <div class="field full"><label>What we did this week (weekly rankings report)</label>
           <textarea name="weekly_notes" rows="5" placeholder="One item per line, e.g. New page for MAN TGE vans, linked from the top menu.">${esc(site?.weekly_notes)}</textarea>

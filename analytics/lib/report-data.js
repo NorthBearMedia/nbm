@@ -7,6 +7,7 @@ import * as clarity from './clarity.js';
 import { gatherFathom, fathomMonthly } from './fathom.js';
 import { getFathomToken } from './runtime-config.js';
 import { previousPeriod, todayISO, addDays } from './dates.js';
+import { parseKeySearch } from './weekly-rankings.js';
 import { reportUptime } from './monitor.js';
 import { gaAiTraffic, fathomAiTraffic } from './ai-traffic.js';
 import { buildStory } from './story.js';
@@ -254,7 +255,10 @@ export async function gatherReportData(site, start, end, opts = {}) {
         // is an honest, useful answer — but only when the deep fetch itself
         // succeeded and the property has data: a failed/empty pull must not
         // masquerade as "you rank for nothing".
-        const kws = String(site.target_keywords || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean).slice(0, 12);
+        // A key search in [square brackets] (or double quotes) is that one
+        // search and nothing else; see parseKeySearch in weekly-rankings.js.
+        const kws = String(site.target_keywords || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean).slice(0, 15)
+          .map(parseKeySearch).filter(Boolean);
         if (!empty) {
           const DEEP = 1000;
           const [deep, prevDeep, pages, prevPages] = await Promise.all([
@@ -301,8 +305,9 @@ export async function gatherReportData(site, start, end, opts = {}) {
           // name. Measured on ten sites' real searches for one month, this
           // moves 7 of 66 key searches, none by much more than a place, and
           // changes nobody's page-one count.
-          const match = (rows, kw) => (rows || []).filter(r => {
+          const match = (rows, { keyword: kw, exact }) => (rows || []).filter(r => {
             const q = r.query.toLowerCase().trim();
+            if (exact) return q.replace(/\s+/g, ' ') === kw;
             return q.includes(kw) || (kw.includes(q) && q.includes(' '));
           });
           // Position is the impression-weighted average over the matching
@@ -316,11 +321,12 @@ export async function gatherReportData(site, start, end, opts = {}) {
             if (!imp) return Math.min(...rows.map(r => r.position));
             return rows.reduce((a, r) => a + r.position * r.impressions, 0) / imp;
           };
-          data.search.targets = kws.map(kw => {
-            const cur = match(deep, kw), prv = match(prevDeep, kw);
+          data.search.targets = kws.map(key => {
+            const cur = match(deep, key), prv = match(prevDeep, key);
             const pos = avgPos(cur), prevPos = avgPos(prv);
             return {
-              keyword: kw,
+              keyword: key.keyword,
+              ...(key.exact ? { exact: true } : {}),
               position: pos,
               prevPosition: prevPos,
               movement: pos != null && prevPos != null ? prevPos - pos : null, // + = up

@@ -112,6 +112,21 @@ as the week before. "Send report now" on such a site sends the last full
 week; a report a client asks for from their dashboard is still the full 30 day
 one. `node scripts/weekly-preview.js data.json` draws the page from saved data.
 
+A key search normally stands for a family: every search that contains its
+words. Written in `[square brackets]` in the Target keywords box it is that one
+search only, so `[man tge]` answers "do we show for the bare search at all?".
+The weekly page marks such a row EXACT, and the dashboard and full report
+follow the same rule. A site can have up to 15 key searches.
+
+**A way in for the owner's AI assistant.** The assistant has no console
+password. To change a site's weekly notes, report emails or key searches it
+asks for a one-time code (`POST /api/assistant/code`), which Pulse emails to
+the owner. The code is swapped for one hour of access to those three settings
+and nothing else (`POST /api/assistant/session`, then `GET` or `PUT
+/api/assistant/site`). It cannot send a report, switch a site to Live or open
+the console. Every change is emailed to the owner, a change that cannot be
+emailed is put back, and logging out of the console ends the hour.
+
 Every report leads with a verdict for the period ("A strong month",
 "A quieter month"), what went well, and where to go from here, before any
 table of numbers. A change is only called up or down when it is big enough
