@@ -189,6 +189,16 @@ async function fathomEnquiries(fathom, siteId, win, today) {
   };
 }
 
+// Analytics lets a property mark anything as a key event, a button press
+// included. Only the ones that are someone getting in touch are counted
+// as enquiries: a form, a call, an email, a message, a booking, a quote
+// or a lead. "Browse our showroom - click" is a visit to a page.
+const ENQUIRY_WORD = /^(enquir|inquir)|^(contacts?|forms?|leads?|quotes?|calls?|callback|phone|tel|telephone|e?mails?|mailto|whatsapp|messages?|book|booked|bookings?|appointments?|submit|submits|submitted|submissions?)$/;
+export function isEnquiryEvent(name) {
+  const plain = String(name ?? '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/call[\s_-]+to[\s_-]+action/g, ' ');
+  return plain.split(/[^a-z]+/).some(w => ENQUIRY_WORD.test(w));
+}
+
 const short = (err, len = 160) => String(err?.message || err || '').replace(/\s+/g, ' ').slice(0, len);
 
 // ---------- gather ----------
@@ -250,20 +260,31 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
   const elsewhere = v => (v?.hosts || []).join(', ') || 'another website';
 
   // Visits from search, as Google Analytics counts them.
-  let keyEvents = null, keyNames = [];
+  let keyEvents = null, keyNames = [], keyLeft = [];
   if (site.ga4_property_id && ['mismatch', 'dev-only'].includes(integrity.ga?.status)) {
     warnings.push(`Google Analytics property ${site.ga4_property_id} is recording visits for ${elsewhere(integrity.ga)}, not this site, so its figures are left out.`);
   } else if (site.ga4_property_id) {
     try {
       const ga = await ga4.fetchWeekPair(site.ga4_property_id, { start, end: win.dataEnd }, win.prev, { owner, since: addDays(win.prev.start, -76) });
       data.visits = { organic: ga.organic.cur, prevOrganic: ga.sessions.prev > 0 ? ga.organic.prev : null };
-      // No sessions at all means the property is not recording, and no key
-      // event in about three months means none is set up. Either way its
-      // "0 enquiries" would be an empty reading, not a count.
-      const everCounted = (ga.keyEvents.recent ?? ga.keyEvents.cur + ga.keyEvents.prev) > 0;
+      // Only key events that are enquiries count. No sessions at all means
+      // the property is not recording, and no enquiry key event in about
+      // three months means none is set up. Either way its "0 enquiries"
+      // would be an empty reading, not a count.
+      const seen = e => (e.recent ?? e.cur + e.prev) > 0, inTheseDays = e => e.cur > 0 || e.prev > 0;
+      const list = ga.keyEventList || [];
+      const asked = list.filter(e => isEnquiryEvent(e.name)), other = list.filter(e => !isEnquiryEvent(e.name) && seen(e));
+      const named = events => events.map(e => `"${e.name}"`).join(', ');
       if (!(ga.sessions.cur > 0 || ga.sessions.prev > 0)) { data.visits = null; warnings.push(`Google Analytics property ${site.ga4_property_id} recorded no visits in either week, so its figures are left out.`); }
-      else if (!everCounted) warnings.push(`Google Analytics property ${site.ga4_property_id} has recorded no key events in the last three months, so it has no enquiry count to give.`);
-      else { keyEvents = ga.keyEvents; keyNames = ga.keyEventNames?.length ? ga.keyEventNames : ga.recentKeyEventNames || []; }
+      else if (!asked.some(seen)) {
+        warnings.push(other.length
+          ? `Google Analytics property ${site.ga4_property_id} has key events (${named(other.slice(0, 4))}), but none of them is an enquiry such as a form, a call or an email, so it has no enquiry count to give.`
+          : `Google Analytics property ${site.ga4_property_id} has recorded no key events in the last three months, so it has no enquiry count to give.`);
+      } else {
+        keyEvents = { cur: asked.reduce((a, e) => a + e.cur, 0), prev: asked.reduce((a, e) => a + e.prev, 0) };
+        keyNames = (asked.some(inTheseDays) ? asked.filter(inTheseDays) : asked.filter(seen)).map(e => e.name);
+        keyLeft = other.filter(inTheseDays).map(e => e.name);
+      }
     } catch (err) {
       const robot = getGoogleServiceAccount()?.client_email || 'the Pulse robot';
       warnings.push(`Pulse could not read Google Analytics property ${site.ga4_property_id} (${short(err, 220)}). In Analytics open Admin, Property access management, and give Viewer access to ${robot} or to ${owner}.`);
@@ -300,7 +321,7 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
   } else if (nowBy === 'ga4') {
     const begun = Boolean(f && f.first <= win.dataEnd);
     data.enquiries = { source: 'ga4', count: keyEvents.cur, prevCount: thenBy === 'ga4' ? keyEvents.prev : null, began: null,
-      mixed: thenBy === 'fathom', parts: [], events: keyNames,
+      mixed: thenBy === 'fathom', parts: [], events: keyNames, leftOut: keyLeft,
       // Fathom's side of the story, for the notes and the sense check.
       fathomFrom: f && !begun ? f.first : null, fathomQuiet: begun, fathomPrevCount: f && f.first <= win.prev.end ? f.prevCount : null };
   }
@@ -439,12 +460,13 @@ export function weeklyCheck(data, { staleNotes = false } = {}) {
   notes.push(...data.warnings);
   if (!e) notes.push('No enquiry count is available yet (no enquiry events in Fathom and no key events in Google Analytics), so that figure is left out.');
   else if (e.source === 'ga4') {
-    // Every key event on the property is counted, so the owner is shown
-    // which ones they are.
+    // The owner is shown which key events were counted, and which were
+    // seen in these days and left out as not being enquiries.
     const which = e.events?.length ? ` (${e.events.slice(0, 4).map(x => `"${x}"`).join(', ')}${e.events.length > 4 ? ' and others' : ''})` : '';
     notes.push(e.fathomFrom ? `Enquiries come from Google Analytics key events${which} this time: Fathom's enquiry events only began on ${e.fathomFrom}, after these days.`
       : e.fathomQuiet ? `Fathom counted no enquiry events in these days, so the enquiries figure comes from Google Analytics key events${which} instead. If none at all looks wrong, check that the forms and the phone and email links on the site still record.`
       : `Enquiries come from Google Analytics key events${which}: Fathom has no enquiry events for this site yet.`);
+    if (e.leftOut?.length) notes.push(`Not counted as enquiries, because they are not someone getting in touch: ${e.leftOut.slice(0, 4).map(x => `"${x}"`).join(', ')}.`);
   } else if (e.began) notes.push(`Fathom enquiry events began on ${e.began}, and the report says so.`);
   if (e?.mixed) notes.push('This week and the week before had their enquiries counted in different ways (one by Fathom, one by Google Analytics), so the report shows this week\'s figure without a comparison.');
   if (!data.notes.length) notes.push('There are no "What we did this week" notes for this site, so that box is left out. Add them in the site settings.');
