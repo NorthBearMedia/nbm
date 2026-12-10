@@ -170,16 +170,22 @@ export async function fetchWeekPair(propertyId, cur, prev, { owner = '', since =
   const sum = (rows, range, test = () => true) => rows.filter(r => r.range === range && test(r.name)).reduce((a, r) => a + r.value, 0);
   const channels = table(reports[0]), events = table(reports[1]);
   const organic = name => name === 'Organic Search';
-  const named = test => [...new Set(events.filter(e => e.value > 0 && test(e.range)).map(e => e.name))];
+  // One entry per key event, with its count in each stretch of days. The
+  // caller decides which of them are enquiries: a property can mark
+  // anything as a key event, a button press included.
+  const byName = new Map();
+  for (const e of events) {
+    const row = byName.get(e.name) || { name: e.name, cur: 0, prev: 0, recent: since ? 0 : null };
+    if (e.range === 'cur' || e.range === 'prev' || (since && e.range === 'recent')) row[e.range] += e.value;
+    byName.set(e.name, row);
+  }
   return {
     organic: { cur: sum(channels, 'cur', organic), prev: sum(channels, 'prev', organic) },
     sessions: { cur: sum(channels, 'cur'), prev: sum(channels, 'prev') },
-    // recent is null when no longer look back was asked for.
+    // Every key event added together. recent is null when no longer look
+    // back was asked for.
     keyEvents: { cur: sum(events, 'cur'), prev: sum(events, 'prev'), recent: since ? sum(events, 'recent') : null },
-    // The key events behind the two weekly figures, and every one seen in
-    // the longer look back, so the owner can see what is being counted.
-    keyEventNames: named(r => r !== 'recent'),
-    recentKeyEventNames: named(r => r === 'recent'),
+    keyEventList: [...byName.values()].filter(e => e.name),
   };
 }
 
