@@ -10,7 +10,7 @@
 .freight {
   font-weight: 400;
   font-style: normal;
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
 }
 
 .hugeTitle {
@@ -458,14 +458,14 @@
   margin: 0;
 }
 .galleryArea .wrapper .rightPanel .sideFormWrapper form p input {
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
   font-size: 16px;
   width: 100%;
   padding: 1em 1em 0.5em;
   border-bottom: 1px solid #ccc;
 }
 .galleryArea .wrapper .rightPanel .sideFormWrapper form p textarea {
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
   font-size: 16px;
   width: 100%;
   background: transparent;
@@ -1136,7 +1136,7 @@
 }
 .page-template-showroom .introduction .innerIntro .wrapper .titleWrapper h2 {
   font-size: 24px;
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
   margin: 2rem auto;
 }
 @media only screen and (min-width: 768px) {
@@ -1340,7 +1340,7 @@
 }
 .home .introduction .innerIntro .wrapper .titleWrapper h2 {
   font-size: 24px;
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
 }
 @media only screen and (min-width: 768px) {
   .home .introduction .innerIntro .wrapper .titleWrapper h2 {
@@ -1593,7 +1593,7 @@
 .introduction .innerIntro .wrapper .titleWrapper h2 {
   font-weight: 300;
   line-height: 1.2;
-  font-family: "freight-sans-pro", sans-serif !important;
+  font-family: "Source Sans 3", sans-serif !important;
 }
 @media only screen and (min-width: 768px) {
   .introduction .innerIntro .wrapper .titleWrapper h2 {
@@ -3681,7 +3681,7 @@
   }
 }
 .testimonialsSection .wrapper .testimonialsWrapper .testimonial .text p {
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
   font-size: 20px;
 }
 @media only screen and (min-width: 768px) {

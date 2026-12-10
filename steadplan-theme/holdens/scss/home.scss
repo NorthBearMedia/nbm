@@ -21,7 +21,7 @@ $timing: cubic-bezier(.1,.6,.4,1);
 
 // fonts
 $poppins: 'Poppins', sans-serif;
-$freightFont: 'freight-sans-pro', sans-serif;
+$freightFont: 'Source Sans 3', sans-serif; // NBM 1.3.5: was Adobe freight-sans-pro (Holdens' kit)
 
 * {
     -webkit-tap-highlight-color: transparent;

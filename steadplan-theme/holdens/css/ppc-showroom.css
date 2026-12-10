@@ -10,7 +10,7 @@
 .freight {
   font-weight: 400;
   font-style: normal;
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
 }
 
 .hugeTitle {
@@ -134,7 +134,7 @@
 
 .page-template-ppc-showroom .introduction .innerIntro .wrapper .titleWrapper h2 {
   font-size: 24px;
-  font-family: "freight-sans-pro", sans-serif;
+  font-family: "Source Sans 3", sans-serif;
 }
 
 @media only screen and (min-width: 768px) {

@@ -31,9 +31,8 @@
         <script src="https://unpkg.com/split-type@0.3.4/umd/index.min.js"></script>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Sora:wght@300;400;500;600;700&family=Source+Sans+3:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
         <link href="<?php echo get_template_directory_uri(); ?>/css/popup.css" rel="stylesheet">
-        <link rel="stylesheet" href="https://use.typekit.net/ftu4fzx.css">
         <style>
             .grecaptcha-badge {
                 visibility: hidden;

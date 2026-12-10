@@ -31,7 +31,7 @@ html, body {
 
 // fonts
 $poppins: 'Poppins', sans-serif;
-$freightFont: 'freight-sans-pro', sans-serif;
+$freightFont: 'Source Sans 3', sans-serif; // NBM 1.3.5: was Adobe freight-sans-pro (Holdens' kit)
 .poppins {
     font-family: $poppins;
 }
@@ -1176,4 +1176,35 @@ body {
           transform: translateY(-100%);
         }
     }
+}
+
+/* NBM 1.3.5: room for a tenth menu item ("MAN TGE"). Labels never wrap and the gaps
+   are a little tighter; checked at every width from 1100px to 1920px. */
+@media (min-width: 1100px) {
+  header .nav .topNav .headerMenu ul li a {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1100px) and (max-width: 1399px) {
+  header .nav .topNav .headerMenu ul li {
+    margin: 0 10px;
+  }
+}
+@media (min-width: 1400px) and (max-width: 1799px) {
+  header .nav .topNav .headerMenu ul li {
+    margin: 0 13px;
+  }
+}
+@media (min-width: 1600px) {
+  header .nav .topNav .headerMenu ul li.menu-item-724 {
+    margin-left: 50px;
+  }
+}
+@media (min-width: 1800px) {
+  header .nav .topNav .headerMenu ul li {
+    margin: 0 20px;
+  }
+  header .nav .topNav .headerMenu ul li.menu-item-724 {
+    margin-left: 70px;
+  }
 }
