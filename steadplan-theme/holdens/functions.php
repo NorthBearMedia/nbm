@@ -1987,7 +1987,10 @@ function nbm_vehicle_short_label( $post_id ) {
     $d = preg_replace( '/\b(\d)(\d{3})d\b/', '$1.$2', $d );
     $d = preg_replace( '/\(s\/s\)|\bEuro\s*6\b|\b\d+dr\b|\(\d+\s*ps\)|\bDiesel\b|\bStandard\b/i', ' ', $d );
     $d = trim( preg_replace( '/\s+/', ' ', $d ) );
+    $make  = nbm_f( 'make', $post_id );
     $model = nbm_f( 'model', $post_id );
+    // Some titles repeat the make and model ("MAN TGE Camper"); drop both before adding them back.
+    if ( $make ) { $d = preg_replace( '/^' . preg_quote( $make, '/' ) . '\s+/i', '', $d ); }
     if ( $model ) { $d = preg_replace( '/^' . preg_quote( $model, '/' ) . '\s+/i', '', $d ); }
     $body = nbm_f( 'body_type', $post_id );
     $out  = trim( nbm_f( 'make', $post_id ) . ' ' . nbm_f( 'model', $post_id ) . ' ' . $d );
@@ -2033,4 +2036,35 @@ add_filter( 'wpseo_schema_organization', function ( $data ) {
 function nbm_video_url( $file ) {
     $u = wp_upload_dir( null, false );
     return set_url_scheme( trailingslashit( $u['baseurl'] ) . 'nbm-video/' . $file );
+}
+
+// ═══ NBM 1.3.3: follow-ups from the 1.3.2 live check ═════════════════════════
+
+// The showroom's styles hang off the archive's body class; the filter pages need it too.
+add_filter( 'body_class', function ( $classes ) {
+    if ( is_tax( nbm_vehicle_taxonomies() ) ) {
+        $classes[] = 'post-type-archive';
+        $classes[] = 'post-type-archive-vehicle';
+    }
+    return $classes;
+} );
+
+// The news page (blog index) still carried the site's generic description.
+add_filter( 'wpseo_metadesc', function ( $desc ) {
+    if ( is_home() && ! is_front_page() ) {
+        return 'News, guides and offers from Steadplan, the MAN TGE van dealer with branches in Leeds, Burnley and Rochdale.';
+    }
+    return $desc;
+}, 46 );
+
+/**
+ * Gives only the hero video this screen shows its file. With both videos set to load,
+ * phones were also downloading the 10 MB desktop video. Must sit next to the videos.
+ */
+function nbm_hero_video_loader() {
+    return '<script>(function(){var r=document.currentScript.parentNode,q=window.matchMedia("(min-width: 450px)");'
+        . 'function go(){var v=r.querySelector(".vimeoVid."+(q.matches?"desktopVid":"mobileVid"));'
+        . 'if(v&&!v.getAttribute("src")&&v.getAttribute("data-src")){v.src=v.getAttribute("data-src");v.muted=true;'
+        . 'var p=v.play();if(p&&p.catch){p.catch(function(){});}}}'
+        . 'go();if(q.addEventListener){q.addEventListener("change",go);}else if(q.addListener){q.addListener(go);}})();</script>';
 }

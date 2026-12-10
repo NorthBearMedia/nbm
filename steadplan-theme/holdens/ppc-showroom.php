@@ -19,15 +19,10 @@ $orderby = isset($_GET['orderby']) ? $_GET['orderby'] : 'date';
         <!-- This gets a background image if it is set. If not, it will get the video -->
         <!-- <iframe style="opacity: 1;" class="vimeoVid topBG desktopVid" src="https://player.vimeo.com/video/869253435?&amp;autoplay=1&amp;loop=1&amp;autopause=0&amp;muted=1&amp;background=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen="" title="Steadplan" data-ready="true" frameborder="0"></iframe>
         <iframe style="opacity: 1;" class="vimeoVid topBG mobileVid" src="https://player.vimeo.com/video/869061484?&amp;autoplay=1&amp;loop=1&amp;autopause=0&amp;muted=1&amp;background=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen="" title="Banner UK" data-ready="true" frameborder="0"></iframe>         -->
-            <video style="opacity: 1;" class="vimeoVid topBG desktopVid" autoplay="" muted="" loop="" playsinline="" preload="auto" poster="<?php echo esc_url( nbm_video_url( 'hero-desktop-poster.jpg' ) ); ?>">
-                <source src="<?php echo esc_url( nbm_video_url( 'hero-desktop.mp4' ) ); ?>" type="video/mp4">
-                Your browser does not support the video tag.
-            </video>
+            <video style="opacity: 1;" class="vimeoVid topBG desktopVid" autoplay="" muted="" loop="" playsinline="" preload="none" poster="<?php echo esc_url( nbm_video_url( 'hero-desktop-poster.jpg' ) ); ?>" data-src="<?php echo esc_url( nbm_video_url( 'hero-desktop.mp4' ) ); ?>"></video>
 
-            <video style="opacity: 1;" class="vimeoVid topBG mobileVid" autoplay="" muted="" loop="" playsinline="" preload="auto" poster="<?php echo esc_url( nbm_video_url( 'hero-mobile-poster.jpg' ) ); ?>">
-                <source src="<?php echo esc_url( nbm_video_url( 'hero-mobile.mp4' ) ); ?>" type="video/mp4">
-                Your browser does not support the video tag.
-            </video>
+            <video style="opacity: 1;" class="vimeoVid topBG mobileVid" autoplay="" muted="" loop="" playsinline="" preload="none" poster="<?php echo esc_url( nbm_video_url( 'hero-mobile-poster.jpg' ) ); ?>" data-src="<?php echo esc_url( nbm_video_url( 'hero-mobile.mp4' ) ); ?>"></video>
+            <?php echo nbm_hero_video_loader(); // only the video this screen shows gets loaded ?>
 
             <div class="wrapper">
         

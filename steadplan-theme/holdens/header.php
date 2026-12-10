@@ -28,7 +28,7 @@
 		<meta name="format-detection" content="telephone=yes">
 		<script src="<?php echo get_template_directory_uri(); ?>/js/lib/jquery.min.js"></script>
         <script type="text/javascript" src="//cdn.jsdelivr.net/npm/slick-carousel@1.8.1/slick/slick.min.js"></script>        
-        <script src="https://unpkg.com/split-type"></script>
+        <script src="https://unpkg.com/split-type@0.3.4/umd/index.min.js"></script>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
