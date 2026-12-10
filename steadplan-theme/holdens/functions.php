@@ -1739,9 +1739,12 @@ add_action( 'init', function () {
 /** Branch pages (linked from each Google Business Profile). */
 function nbm_branch_pages() {
     return array(
-        2651 => array( 'town' => 'Leeds', 'phone' => '0113 279 7901', 'tel' => '+441132797901', 'place' => 'Whitehall Industrial Estate, minutes from the M621' ),
-        2654 => array( 'town' => 'Burnley', 'phone' => '01282 611616', 'tel' => '+441282611616', 'place' => 'Lomeshaye Industrial Estate, Nelson, off junction 13 of the M65' ),
-        2653 => array( 'town' => 'Rochdale', 'phone' => '01706 868668', 'tel' => '+441706868668', 'place' => 'Fishwick Street, Rochdale' ),
+        2651 => array( 'town' => 'Leeds', 'phone' => '0113 279 7901', 'tel' => '+441132797901', 'place' => 'Whitehall Industrial Estate, minutes from the M621',
+            'address' => array( 'Whitehall Industrial Estate', 'Ashfield Way', 'Leeds', 'LS12 5JB' ) ),
+        2654 => array( 'town' => 'Burnley', 'phone' => '01282 611 616', 'tel' => '+441282611616', 'place' => 'Lomeshaye Industrial Estate, Nelson, off junction 13 of the M65',
+            'address' => array( 'Lomeshaye Industrial Estate', 'Kirby Road', 'Nelson', 'BB9 6RS' ) ),
+        2653 => array( 'town' => 'Rochdale', 'phone' => '01706 868 668', 'tel' => '+441706868668', 'place' => 'Fishwick Street, Rochdale',
+            'address' => array( 'The Old Railway Yard', 'Fishwick Street', 'Rochdale', 'OL16 5NA' ) ),
     );
 }
 
@@ -1781,33 +1784,62 @@ function nbm_stock_cards( $args = array() ) {
     if ( ! $q->have_posts() ) { return ''; }
     $h = '<div class="nbm-stock-grid">';
     foreach ( $q->posts as $p ) {
-        $photos = nbm_vehicle_photos( $p->ID );
-        $img    = $photos ? nbm_at_img( $photos[0], 'w480h360' ) : get_template_directory_uri() . '/images/thumb.jpg';
-        $price  = preg_replace( '/[^0-9.]/', '', nbm_f( 'supplied_price', $p->ID ) );
-        $miles  = preg_replace( '/[^0-9]/', '', nbm_f( 'mileage', $p->ID ) );
-        $vat    = nbm_f( 'vat_excluded', $p->ID ) ? ' + VAT' : '';
-        $h .= '<a class="nbm-stock-card" href="' . esc_url( get_permalink( $p ) ) . '">'
-            . '<img src="' . esc_url( $img ) . '" alt="' . esc_attr( nbm_vehicle_alt( $p->ID ) ) . '" width="480" height="360" loading="lazy" decoding="async">'
-            . '<span class="nbm-stock-title">' . esc_html( nbm_vehicle_label( $p->ID ) ) . '</span>'
-            . '<span class="nbm-stock-meta">'
-            . ( '' !== $price ? '&pound;' . esc_html( number_format( (float) $price ) ) . esc_html( $vat ) : '' )
-            . ( '' !== $miles ? ' &middot; ' . esc_html( number_format( (int) $miles ) ) . ' miles' : '' )
-            . '</span></a>';
+        $h .= nbm_stock_card( $p->ID );
     }
     return $h . '</div>';
+}
+
+/** One stock card, styled like the showroom: photo, name, condition and miles, price. */
+function nbm_stock_card( $id ) {
+    $photos = nbm_vehicle_photos( $id );
+    $img    = $photos ? nbm_at_img( $photos[0], 'w480h360' ) : get_template_directory_uri() . '/images/thumb.jpg';
+    $price  = preg_replace( '/[^0-9.]/', '', nbm_f( 'supplied_price', $id ) );
+    $miles  = preg_replace( '/[^0-9]/', '', nbm_f( 'mileage', $id ) );
+    $vat    = nbm_f( 'vat_excluded', $id ) ? ' + VAT' : '';
+    $cond   = ucfirst( strtolower( (string) nbm_f( 'condition', $id ) ) );
+    $label  = function_exists( 'nbm_vehicle_short_label' ) ? nbm_vehicle_short_label( $id ) : nbm_vehicle_label( $id );
+    $meta   = array_filter( array( $cond, '' !== $miles ? number_format( (int) $miles ) . ' miles' : '' ) );
+    return '<a class="nbm-stock-card" href="' . esc_url( get_permalink( $id ) ) . '">'
+        . '<img src="' . esc_url( $img ) . '" alt="' . esc_attr( nbm_vehicle_alt( $id ) ) . '" width="480" height="360" loading="lazy" decoding="async">'
+        . '<span class="nbm-stock-title">' . esc_html( $label ) . '</span>'
+        . ( $meta ? '<span class="nbm-stock-meta">' . esc_html( implode( ' · ', $meta ) ) . '</span>' : '' )
+        . ( '' !== $price ? '<span class="nbm-stock-price">&pound;' . esc_html( number_format( (float) $price ) . $vat ) . '</span>' : '' )
+        . '</a>';
 }
 
 function nbm_stock_css() {
     static $done = false;
     if ( $done ) { return ''; }
     $done = true;
-    return '<style>.nbm-stock{padding:60px 0;background:#f4f4f6}.nbm-stock .wrapper{max-width:1240px;margin:0 auto;padding:0 20px}'
-        . '.nbm-stock h2{font-size:clamp(26px,3vw,40px);margin:0 0 8px;color:#101010}.nbm-stock p.lead{margin:0 0 26px;max-width:70ch;color:#2B2E34}.nbm-stock p.lead a{color:#6F49F6}'
-        . '.nbm-stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}'
-        . '.nbm-stock-card{display:flex;flex-direction:column;background:#fff;border-radius:10px;overflow:hidden;text-decoration:none;color:#101010;box-shadow:0 1px 3px rgba(0,0,0,.08)}'
-        . '.nbm-stock-card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block}'
-        . '.nbm-stock-title{font-weight:600;padding:12px 14px 4px;line-height:1.3}.nbm-stock-meta{padding:0 14px 14px;color:#555}'
-        . '.nbm-stock .nbm-all{display:inline-block;margin-top:24px;padding:12px 22px;border-radius:30px;background:#6F49F6;color:#fff;text-decoration:none;font-weight:600}</style>';
+    // Matches the showroom: #707070 cards with 22px corners, white Sora titles that turn
+    // lime on hover, lime prices; the section sits on the site's own dark background.
+    return '<style>'
+        . '.nbm-stock{padding:80px 0;background:#2B2E34;color:#fff}.nbm-stock .wrapper{max-width:1320px;margin:0 auto;padding:0 40px}'
+        . '@media(max-width:767px){.nbm-stock{padding:56px 0}.nbm-stock .wrapper{padding:0 20px}}'
+        . '.nbm-stock h2{font-family:"Sora",sans-serif;font-weight:500;font-size:clamp(28px,3.2vw,44px);line-height:1.1;margin:0 0 12px;color:#fff}'
+        . '.nbm-stock p.lead{font-size:18px;line-height:1.6;margin:0 0 34px;max-width:64ch;color:#c9cacd}'
+        . '.nbm-stock p.lead a{color:#fff;text-decoration:underline;text-underline-offset:3px}'
+        . '.nbm-stock-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}'
+        . '@media(max-width:1099px){.nbm-stock-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+        . '@media(max-width:599px){.nbm-stock-grid{grid-template-columns:minmax(0,1fr)}}'
+        . '.nbm-stock-card{display:flex;flex-direction:column;background:#707070;border-radius:22px;padding:12px 12px 18px;color:#fff;text-decoration:none;transition:transform .3s ease}'
+        . '.nbm-stock-card:hover{transform:translateY(-4px)}'
+        . '.nbm-stock-card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:16px;display:block}'
+        . '.nbm-stock-title{font-family:"Sora",sans-serif;font-weight:500;font-size:17px;line-height:1.3;padding:16px 6px 6px;color:#fff;transition:color .3s ease}'
+        . '.nbm-stock-card:hover .nbm-stock-title{color:#E3F74D}'
+        . '.nbm-stock-meta{padding:0 6px;font-size:15px;color:#ececec}'
+        . '.nbm-stock-price{margin-top:auto;padding:12px 6px 0;font-family:"Sora",sans-serif;font-weight:700;font-size:22px;color:#E3F74D}'
+        . '.nbm-btn{display:inline-flex;align-items:center;gap:10px;font-family:"Sora",sans-serif;font-weight:500;font-size:15px;letter-spacing:.04em;text-transform:uppercase;padding:13px 22px;border-radius:10px;border:2px solid #E3F74D;color:#E3F74D;background:transparent;text-decoration:none;cursor:pointer;transition:background .25s,color .25s}'
+        . '.nbm-btn:hover{background:#E3F74D;color:#1F2125}.nbm-btn svg{width:18px;height:18px;flex:none}'
+        . '.nbm-btn-solid{background:#E3F74D;color:#1F2125}.nbm-btn-solid:hover{background:transparent;color:#E3F74D}'
+        . '.nbm-btn-white{border-color:#fff;color:#fff}.nbm-btn-white:hover{background:#fff;color:#1F2125}'
+        . '.nbm-stock .nbm-btn{margin-top:34px}'
+        . '</style>';
+}
+
+/** Right-arrow icon used in NBM buttons. */
+function nbm_arrow() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 }
 
 /** Branch pages: the vans in stock, straight after the opening section. */
@@ -1820,7 +1852,7 @@ function nbm_branch_stock_section() {
     echo nbm_stock_css() . '<section class="nbm-stock"><div class="wrapper">'
         . '<h2>MAN TGE vans in stock at Steadplan ' . esc_html( $b[ $id ]['town'] ) . '.</h2>'
         . '<p class="lead">Our latest new and used vans, live from our stock list. Every van can be viewed and serviced at Steadplan ' . esc_html( $b[ $id ]['town'] ) . '. Call <a href="tel:' . esc_attr( $b[ $id ]['tel'] ) . '">' . esc_html( $b[ $id ]['phone'] ) . '</a> to arrange a viewing.</p>'
-        . $cards . '<a class="nbm-all" href="' . esc_url( home_url( '/showroom/' ) ) . '">See all vans for sale</a></div></section>';
+        . $cards . '<a class="nbm-btn" href="' . esc_url( home_url( '/showroom/' ) ) . '">See all vans for sale' . nbm_arrow() . '</a></div></section>';
 }
 
 // Photos in the sitemap, so Google Images knows about every van photo.

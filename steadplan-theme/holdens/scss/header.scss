@@ -1208,3 +1208,30 @@ body {
     margin-left: 70px;
   }
 }
+
+/* NBM 1.3.8: hero intro text sits on a photo. The homepage's 60% overlay (was 50% on
+   other pages) and a soft shadow keep it readable on busy photos. */
+@media (min-width: 768px) {
+  body .introduction .innerIntro .overlay {
+    background-color: rgba(43, 46, 52, 0.6);
+  }
+}
+.introduction .innerIntro .wrapper .titleWrapper h2 {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* NBM 1.3.8: links typed into page content (phone numbers, map links) had no colour of
+   their own, so they showed in the browser's default blue on the dark background. */
+.twoColumns .textWrapper p a,
+.fullWidthText .inner a,
+.allAccordions .panel .content a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.twoColumns .textWrapper p a:hover,
+.fullWidthText .inner a:hover,
+.allAccordions .panel .content a:hover {
+  text-decoration-thickness: 2px;
+}

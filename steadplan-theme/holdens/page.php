@@ -98,7 +98,8 @@ get_header();
                 duration: .3
             }, "-=.3")
             // tlHome.to(select, {opacity:1, y:0, duration: .3}, "-=.2")
-            // tlHome.to(buttonsWrap, {opacity:1, y:0, duration: .3}, "-=.2")
+            // NBM 1.3.8: pages with hero buttons (the branch pages) kept them invisible.
+            if (buttonsWrap) { tlHome.to(buttonsWrap, {opacity:1, y:0, duration: .3}, "-=.2") }
             tlHome.to(downWrapper, {
                 opacity: 1,
                 y: 0,
