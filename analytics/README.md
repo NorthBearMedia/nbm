@@ -124,8 +124,12 @@ asks for a one-time code (`POST /api/assistant/code`), which Pulse emails to
 the owner. The code is swapped for one hour of access to those three settings
 and nothing else (`POST /api/assistant/session`, then `GET` or `PUT
 /api/assistant/site`). It cannot send a report, switch a site to Live or open
-the console. Every change is emailed to the owner, a change that cannot be
-emailed is put back, and logging out of the console ends the hour.
+the console. The owner is emailed about every change before it is made, and if
+that email cannot be sent nothing is changed. Changes are taken one at a time,
+twenty an hour at most. Logging out of the console ends the hour and cancels
+any code still waiting. Bear in mind what this rests on: whoever can read the
+owner's mailbox can use it, and the Send button in a report email sends to a
+site's report emails as they stand when it is pressed.
 
 Every report leads with a verdict for the period ("A strong month",
 "A quieter month"), what went well, and where to go from here, before any
