@@ -404,7 +404,7 @@ function showSettingsModal() {
 }
 
 // ─── Sites ────────────────────────────────────────────────────────
-const FREQ_LABEL = { weekly: 'Weekly (Mondays)', monthly: 'Monthly (1st)', quarterly: 'Quarterly', none: 'No schedule yet' };
+const FREQ_LABEL = { weekly: 'Weekly (Wednesdays)', monthly: 'Monthly (3rd)', quarterly: 'Quarterly', none: 'No schedule yet' };
 
 function sourceChip(label, configured) {
   return `<span class="chip ${configured ? 'ok' : ''}">${label}${configured ? ' ✓' : ' —'}</span>`;
@@ -559,9 +559,9 @@ function showSiteModal(site = null) {
           <input name="target_keywords" value="${esc(site?.target_keywords)}" placeholder="e.g. care home derby, respite care ripley, dementia care">
           <div class="help">Comma-separated. Reports & dashboard show where they rank for each — including "not appearing yet".</div></div>
 
-        <div class="field full"><label>Target keywords (their ideal Google searches)</label>
-          <input name="target_keywords" value="${esc(site?.target_keywords)}" placeholder="e.g. care home derby, respite care ripley, dementia care">
-          <div class="help">Comma-separated. Reports & dashboard show where they rank for each — including "not appearing yet".</div></div>
+        <div class="field full"><label>What we did this week (weekly rankings report)</label>
+          <textarea name="weekly_notes" rows="5" placeholder="One item per line, e.g. New page for MAN TGE vans, linked from the top menu.">${esc(site?.weekly_notes)}</textarea>
+          <div class="help">Only used when the frequency is Weekly and target keywords are set: the report is then the one-page Google rankings sheet, and these lines are printed on it as you wrote them. Update them each week. If they are the same as last week's, the report is held for you to check.</div></div>
 
         <div class="full" style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
           <strong style="font-size:13px">Data sources</strong>

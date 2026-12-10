@@ -5,6 +5,7 @@ import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { getSmtp, getEmailFrom, getEmailBcc, getAppUrl, getOwnerEmail, getReplyTo } from './runtime-config.js';
+import { weeklyStory, weeklyCells, enquiryNote, spanText } from './weekly-rankings.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LOGO = join(__dirname, '..', 'public', 'assets', 'nbm-logo-light-trimmed.png');
@@ -226,6 +227,115 @@ export function clientEmail(site, data, periodText) {
   };
 }
 
+// ---------- the weekly Google rankings email ----------
+// Short on purpose: the week in a sentence, the four numbers, what moved,
+// and what North Bear did. The one-page PDF carries the full table.
+const weekNote = c => (c.note ? `<div style="font-family:${SANS};font-size:11px;${c.note.kind === 'up' ? `font-weight:bold;color:${GREEN_INK}` : c.note.kind === 'down' ? `color:${MUTED}` : 'color:#8a8e94'};margin-top:4px;">${esc(c.note.text)}</div>` : '')
+  + (c.sub ? `<div style="font-family:${SANS};font-size:11px;color:#8a8e94;margin-top:2px;">${esc(c.sub)}</div>` : '');
+
+// As stat() above, with room for a two-line name so the numbers line up.
+const weekStat = (c, n) => `<td valign="top" width="${Math.floor(100 / n)}%" style="padding:14px 10px 14px 0;border-top:2px solid ${INK};">
+    <div style="min-height:26px;">${label(esc(c.label))}</div>
+    <div style="font-family:${SANS};font-size:26px;font-weight:bold;color:${INK};line-height:1.1;margin-top:6px;">${esc(c.value)}</div>
+    ${weekNote(c)}
+  </td>`;
+
+function weeklyIntro(site, data) {
+  const p = data.period;
+  const when = p.partial ? `so far this week (${spanText(p.start, p.dataEnd)})` : `in the week of ${p.label}`;
+  const parts = [`here is where ${site.domain || site.client_name} ranked on Google ${when}. The one-page report is attached as a PDF.`];
+  if (data.first) parts.push('This is the first of your weekly reports. It arrives each Wednesday and covers the Monday to Sunday before.');
+  if (p.partial) parts.push(`The week is not over yet, so the figures are set against the same ${p.days === 1 ? 'day' : `${p.days} days`} of last week.`);
+  return parts;
+}
+
+function weeklyHtml(site, data, banner = '') {
+  const story = weeklyStory(data), cells = weeklyCells(data), name = firstName(site);
+  const intro = weeklyIntro(site, data);
+  const dashUrl = `${getAppUrl()}/r/${site.dashboard_token}`;
+  const note = enquiryNote(data);
+  return `<!doctype html><html><body style="margin:0;padding:0;background:${PAPER};">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER};padding:24px 0;"><tr><td align="center">
+    <table width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;">
+      ${banner}
+      <tr><td style="background:${INK};padding:26px 32px 0;">
+        <table width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td><img src="cid:nbmlogo" alt="North Bear Media" height="40" style="display:block;"></td>
+          <td align="right">${label('Weekly Google rankings', GREEN)}<div style="height:3px;"></div>${label(esc(data.period.text), SOFT)}</td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="background:${INK};padding:28px 32px 28px;border-bottom:4px solid ${GREEN};">
+        ${label(esc(site.client_name), '#a6abb1')}
+        <h1 style="font-family:'Arial Narrow',${SANS};font-size:30px;line-height:1.05;font-weight:bold;text-transform:uppercase;letter-spacing:.3px;color:#ffffff;margin:8px 0 12px;">Your week on Google</h1>
+        <p style="font-family:${SANS};font-size:15px;line-height:1.55;color:${SOFT};margin:0;">${esc(story.standfirst)}</p>
+      </td></tr>
+      <tr><td style="padding:28px 32px 6px;">
+        <p style="font-family:${SANS};font-size:14px;color:#16181b;margin:0 0 20px;line-height:1.6;">
+          ${name ? `Hi ${esc(name)},` : 'Hello,'} ${esc(intro.join(' '))}
+        </p>
+        <table width="100%" cellpadding="0" cellspacing="0"><tr>${cells.map(c => weekStat(c, cells.length)).join('')}</tr></table>
+      </td></tr>
+      ${story.lines.length ? `<tr><td style="padding:18px 32px 4px;">
+        ${label('What moved', GREEN_INK)}
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">${story.lines.map(l => `<tr>
+          <td valign="top" width="26" style="padding:0 0 10px;font-family:${SANS};font-size:12px;font-weight:bold;color:${GREEN_INK};">&#9632;</td>
+          <td valign="top" style="padding:0 0 10px;font-family:${SANS};font-size:14px;line-height:1.5;color:#16181b;">${esc(l)}</td></tr>`).join('')}</table>
+      </td></tr>` : ''}
+      ${data.notes.length ? `<tr><td style="padding:10px 32px 4px;">
+        ${label('What we did this week', GREEN_INK)}
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">${data.notes.map(n => `<tr>
+          <td valign="top" width="26" style="padding:0 0 10px;font-family:${SANS};font-size:12px;font-weight:bold;color:${GREEN_INK};">&#10003;</td>
+          <td valign="top" style="padding:0 0 10px;font-family:${SANS};font-size:14px;line-height:1.5;color:#16181b;">${esc(n)}</td></tr>`).join('')}</table>
+      </td></tr>` : ''}
+      <tr><td style="padding:14px 32px 30px;">
+        <table cellpadding="0" cellspacing="0"><tr><td style="background:${GREEN};">
+          <a href="${dashUrl}" style="display:inline-block;padding:14px 26px;font-family:${SANS};font-size:12px;font-weight:bold;letter-spacing:1.4px;text-transform:uppercase;color:${INK};text-decoration:none;">Open your live dashboard</a>
+        </td></tr></table>
+        <p style="font-family:${SANS};font-size:12px;color:${MUTED};margin:14px 0 0;line-height:1.5;">
+          The attached page shows where you rank for each of your key searches.${note ? ` ${esc(note)}` : ''} Have a question about anything here? Just reply to this email.
+        </p>
+      </td></tr>
+      <tr><td style="background:${PAPER};padding:18px 32px;border-top:1px solid #d9d5cc;">
+        <p style="font-family:${SANS};font-size:11px;color:${MUTED};margin:0;">
+          North Bear Media · northbearmedia.co.uk · info@northbearmedia.co.uk
+        </p>
+        <p style="font-family:${SANS};font-size:11px;color:#8a8e94;margin:6px 0 0;">
+          You are receiving this because North Bear Media looks after your website.
+          To change how often you get reports, or to stop them, just reply to this email.
+        </p>
+      </td></tr>
+    </table>
+  </td></tr></table></body></html>`;
+}
+
+function weeklyText(site, data) {
+  const story = weeklyStory(data), cells = weeklyCells(data), name = firstName(site);
+  const note = enquiryNote(data);
+  const lines = [
+    name ? `Hi ${name},` : 'Hello,', '',
+    `${weeklyIntro(site, data).join(' ').replace(/^h/, 'H')}`, '',
+    story.standfirst, '',
+    ...cells.map(c => `${c.label}: ${c.value}${c.note || c.sub ? ` (${[c.note?.text, c.sub].filter(Boolean).join(', ')})` : ''}`),
+  ];
+  if (story.lines.length) lines.push('', 'What moved:', ...story.lines.map(l => `- ${l}`));
+  if (data.notes.length) lines.push('', 'What we did this week:', ...data.notes.map(n => `- ${n}`));
+  if (note) lines.push('', note);
+  lines.push('', `Your live dashboard: ${getAppUrl()}/r/${site.dashboard_token}`, '',
+    'North Bear Media · northbearmedia.co.uk · info@northbearmedia.co.uk',
+    'To change how often you get reports, or to stop them, just reply to this email.');
+  return lines.join('\n');
+}
+
+// The three parts of the weekly email. html takes the owner's banner, or
+// nothing for the copy a client receives.
+export function weeklyEmailParts(site, data) {
+  return {
+    subject: `Weekly Google rankings: ${site.client_name} (${data.period.text})`,
+    html: (banner = '') => weeklyHtml(site, data, banner),
+    text: weeklyText(site, data),
+  };
+}
+
 // Send a stored client email (the one the owner read as a preview or a
 // held report) to the client, with the stored PDF. Same sender, copy and
 // headers as any other report a client receives.
@@ -250,7 +360,10 @@ export async function sendStoredReport(stored, pdfBuffer) {
 // ownerOnly: make an owner copy even when the site is live (a preview asked
 // for on purpose). toClient: the owner's own Send decision, which goes to
 // the client even when the site is not switched to live.
-export async function sendReportEmail(site, data, pdfBuffer, periodText, filename, { check = null, held = false, sendUrl = '', ownerOnly = false, toClient = false } = {}) {
+// parts: a ready-made { subject, html(banner), text } for a report that is
+// not the full one (the weekly rankings page). Left out, the full report
+// email is written exactly as before.
+export async function sendReportEmail(site, data, pdfBuffer, periodText, filename, { check = null, held = false, sendUrl = '', ownerOnly = false, toClient = false, parts = null } = {}) {
   const realTo = site.contact_emails.split(',').map(e => e.trim()).filter(Boolean);
   if (!realTo.length) throw new Error('No contact email set for this client');
   // A site reaches its actual CLIENT only when the owner has switched THAT
@@ -266,7 +379,7 @@ export async function sendReportEmail(site, data, pdfBuffer, periodText, filenam
   const to = test ? [getOwnerEmail()] : realTo;
   const subject = (held ? `[HELD, needs a look before it goes to ${realTo.join(', ')}] `
     : test ? `[PREVIEW, would send to ${realTo.join(', ')}] ` : '')
-    + `Your website report: ${site.client_name} (${periodText})`;
+    + (parts ? parts.subject : `Your website report: ${site.client_name} (${periodText})`);
   const banner = test ? ownerBanner(check, held, realTo, sendUrl) : '';
   const replyTo = getReplyTo();
   await mailer().sendMail({
@@ -275,8 +388,8 @@ export async function sendReportEmail(site, data, pdfBuffer, periodText, filenam
     bcc: test ? undefined : (getEmailBcc() || undefined),
     replyTo: replyTo || undefined,
     subject,
-    html: reportEmailHtml(site, data, periodText, banner),
-    text: (test && sendUrl ? `This copy came to you only. To send it to ${realTo.join(', ')}, open: ${sendUrl}\n\n` : '') + reportEmailText(site, data, periodText),
+    html: parts ? parts.html(banner) : reportEmailHtml(site, data, periodText, banner),
+    text: (test && sendUrl ? `This copy came to you only. To send it to ${realTo.join(', ')}, open: ${sendUrl}\n\n` : '') + (parts ? parts.text : reportEmailText(site, data, periodText)),
     headers: replyTo ? { 'List-Unsubscribe': `<mailto:${replyTo}?subject=Unsubscribe%20${encodeURIComponent(site.domain || site.client_name)}>` } : undefined,
     attachments: [
       { filename, content: pdfBuffer, contentType: 'application/pdf' },

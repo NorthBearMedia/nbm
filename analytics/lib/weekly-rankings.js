@@ -1,0 +1,399 @@
+// The weekly Google rankings report: one page that answers "where do we
+// rank on Google for the searches we care about, and did it move?".
+//
+// A site gets it in place of the full report when its frequency is Weekly
+// and it has target keywords. Everything else is shared with the full
+// report: the schedule, the live switch, the sense check that can hold a
+// report back, and the Send button in the owner's copy.
+//
+// This file gathers and scores the figures. lib/weekly-pdf.js draws the
+// page and lib/email.js writes the short email.
+import { addDays, daysBetween, formatDate, todayISO, periodFor } from './dates.js';
+import * as gscApi from './gsc.js';
+import * as ga4Api from './ga4.js';
+import * as fathomApi from './fathom.js';
+import { getFathomToken, getGoogleServiceAccount } from './runtime-config.js';
+
+const nf = new Intl.NumberFormat('en-GB');
+const n0 = v => nf.format(Math.round(v || 0));
+const MAX_KEYWORDS = 15;
+
+// The enquiry events North Bear sets up in Fathom on a client site.
+export const ENQUIRY_EVENTS = ['Enquiry form sent', 'Phone tap', 'Email tap'];
+
+// ---------- which sites, which week ----------
+export function keywordsOf(site) {
+  return [...new Set(String(site?.target_keywords || '').split(/[,;\n]/).map(k => k.trim().toLowerCase()).filter(Boolean))].slice(0, MAX_KEYWORDS);
+}
+// Weekly, with key searches, and with the Search Console property the
+// whole page is built from. A weekly site missing any of the three keeps
+// the full report it has always had.
+export function isWeeklyRankings(site) {
+  return site?.report_frequency === 'weekly' && keywordsOf(site).length > 0 && Boolean(String(site.gsc_site_url || '').trim());
+}
+// A Monday to Sunday week.
+export function isWeek(p) {
+  return Boolean(p?.start && p?.end) && daysBetween(p.start, p.end) === 6 && new Date(p.start + 'T12:00:00Z').getUTCDay() === 1;
+}
+export function lastFullWeek() {
+  const { start, end } = periodFor('weekly', 'scheduled');
+  return { start, end };
+}
+// "7 to 13 Dec 2026", "30 Nov to 6 Dec 2026".
+export function spanText(start, end) {
+  const sameMonth = start.slice(0, 7) === end.slice(0, 7), sameYear = start.slice(0, 4) === end.slice(0, 4);
+  if (start === end) return formatDate(end);
+  const from = sameMonth ? String(Number(start.slice(8, 10))) : formatDate(start, sameYear ? { day: 'numeric', month: 'short' } : undefined);
+  return `${from} to ${formatDate(end)}`;
+}
+
+// The days a report can count. A week that is still running is reported
+// "so far": up to yesterday, set against the same days of the week
+// before, so the two sides are always the same length.
+export function weekWindow(start, end, today = todayISO()) {
+  const yesterday = addDays(today, -1);
+  const dataEnd = end <= yesterday ? end : yesterday;
+  if (dataEnd < start) throw new Error('This week has no complete day yet. Its first figures will be ready tomorrow.');
+  const days = daysBetween(start, dataEnd) + 1;
+  const partial = dataEnd < end;
+  const prevStart = addDays(start, -7);
+  return {
+    start, end, dataEnd, days, partial,
+    prev: { start: prevStart, end: addDays(prevStart, days - 1) },
+    label: spanText(start, end),
+    text: partial ? `${spanText(start, dataEnd)}, week so far` : spanText(start, end),
+  };
+}
+
+// ---------- matching ----------
+// A key search matches every search that contains all of its words, in
+// any order, ignoring plurals and filler words: "man tge burnley" matches
+// "man tge for sale burnley".
+const FILLER = new Set(['for', 'the', 'a', 'an', 'in', 'near', 'me', 'uk', 'of', 'to']);
+const tokens = s => String(s ?? '').toLowerCase().match(/[a-z0-9]+/g) || [];
+const words = s => tokens(s).map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
+export function phraseMatches(query, phrase) {
+  const have = new Set(words(query));
+  const need = words(phrase).filter(w => !FILLER.has(w));
+  return need.length > 0 && need.every(w => have.has(w));
+}
+
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  }
+  return d[a.length][b.length];
+}
+
+// A brand search names the business: its name run together as one word,
+// or the name in its web address, allowing for typing slips ("stedplan")
+// and a stray space ("stead plan"). Long names allow two slips, shorter
+// ones one, and names under five letters are left out because ordinary
+// words sit too close to them. One word of a longer name is not enough:
+// a dealer named after the make it sells would otherwise have every
+// search for that make counted as a search for the dealer.
+export function brandMatcher(site) {
+  const name = String(site?.client_name || site?.clientName || '').toLowerCase();
+  const host = String(site?.domain || '').toLowerCase().replace(/^www\./, '').split('.')[0] || '';
+  const brands = [...new Set([name.replace(/[^a-z0-9]/g, ''), host.replace(/[^a-z0-9]/g, '')])].filter(b => b.length >= 5);
+  if (!brands.length) return () => false;
+  return query => {
+    const t = tokens(query);
+    const candidates = [...t, ...t.slice(1).map((w, i) => t[i] + w)];
+    return brands.some(b => {
+      const slips = b.length >= 8 ? 2 : 1;
+      return candidates.some(w => w.length >= b.length - slips && w.length <= b.length + slips && editDistance(w, b) <= slips);
+    });
+  };
+}
+
+function rollup(rows) {
+  let clicks = 0, impressions = 0, weighted = 0;
+  for (const r of rows) {
+    clicks += r.clicks || 0;
+    impressions += r.impressions || 0;
+    weighted += (r.position || 0) * (r.impressions || 0);
+  }
+  return { clicks, impressions, position: impressions ? weighted / impressions : null };
+}
+
+// One row per key search: its average position this week (weighted by
+// how often each matching search was shown), last week's, and the page
+// Google shows most for it. A search that names the business is kept out
+// of the other key searches, so "steadplan man tge" cannot flatter
+// "man tge".
+export function scoreKeywords({ keywords, isBrand, cur, prev, curPages = [] }) {
+  const pick = (rows, kw) => rows.filter(r => phraseMatches(r.query, kw) && (isBrand(kw) || !isBrand(r.query)));
+  return keywords.map(keyword => {
+    const a = rollup(pick(cur, keyword)), b = rollup(pick(prev, keyword));
+    const shown = new Map();
+    for (const r of pick(curPages, keyword)) shown.set(r.page, (shown.get(r.page) || 0) + (r.impressions || 0));
+    const page = [...shown].sort((x, y) => y[1] - x[1])[0]?.[0] || null;
+    return {
+      keyword,
+      position: a.position, prevPosition: b.position,
+      // Places gained: positive means it moved up the page.
+      movement: a.position != null && b.position != null ? b.position - a.position : null,
+      impressions: a.impressions, prevImpressions: b.impressions, clicks: a.clicks, page,
+    };
+  });
+}
+
+// Other searches that moved most. Both weeks need at least ten showings:
+// a "jump" that rests on two showings is noise, not news.
+export function findMovers(cur, prev, isBrand) {
+  const before = new Map(prev.map(r => [r.query, r]));
+  const moved = cur
+    .filter(r => !isBrand(r.query) && r.impressions >= 10 && (before.get(r.query)?.impressions || 0) >= 10)
+    .map(r => ({ query: r.query, position: r.position, prevPosition: before.get(r.query).position, movement: before.get(r.query).position - r.position, impressions: r.impressions }));
+  return {
+    up: moved.filter(m => m.movement >= 1).sort((a, b) => b.movement - a.movement).slice(0, 3),
+    down: moved.filter(m => m.movement <= -1).sort((a, b) => a.movement - b.movement).slice(0, 3),
+  };
+}
+
+// The owner's notes, as he wrote them: one item per line, with a leading
+// bullet mark dropped so the page does not print two.
+export function notesOf(site) {
+  return String(site?.weekly_notes || '').split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+}
+
+// ---------- enquiries ----------
+// Fathom's events first: they need no cookies, so they count everyone.
+// Analytics key events are the fallback while Fathom has nothing for the
+// days in question.
+async function fathomEnquiries(fathom, siteId, win, today) {
+  const names = await fathom.listEvents(siteId);
+  const wanted = ENQUIRY_EVENTS.map(e => names.find(x => x.toLowerCase() === e.toLowerCase())).filter(Boolean);
+  if (!wanted.length) return null;
+  const series = await Promise.all(wanted.map(name => fathom.eventDaily(siteId, name, addDays(win.prev.start, -400), today)));
+  const all = series.flat();
+  if (!all.length) return null;
+  const first = all.map(r => r.date).sort()[0];
+  const between = (rows, a, b) => rows.filter(r => r.date >= a && r.date <= b).reduce((t, r) => t + r.count, 0);
+  return {
+    first,
+    count: between(all, win.start, win.dataEnd),
+    prevCount: between(all, win.prev.start, win.prev.end),
+    parts: wanted.map((name, i) => ({ name, count: between(series[i], win.start, win.dataEnd) })),
+  };
+}
+
+const short = (err, len = 160) => String(err?.message || err || '').replace(/\s+/g, ' ').slice(0, len);
+
+// ---------- gather ----------
+// opts.today and opts.sources exist for tests; a real run reads the three
+// services directly.
+export async function gatherWeeklyRankings(site, start, end, opts = {}) {
+  const today = opts.today || todayISO();
+  const gsc = opts.sources?.gsc || gscApi, ga4 = opts.sources?.ga4 || ga4Api, fathom = opts.sources?.fathom || fathomApi;
+  const win = weekWindow(start, end, today);
+  const keywords = keywordsOf(site);
+  const isBrand = brandMatcher(site);
+  const warnings = [];
+  const owner = gscApi.gscAuth().subject;
+  const data = {
+    weekly: true,
+    site: { clientName: site.client_name, domain: site.domain },
+    period: { start, end, dataEnd: win.dataEnd, days: win.days, partial: win.partial, label: win.label, text: win.text },
+    prev: win.prev,
+    search: null, visits: null, enquiries: null,
+    keywords: [], movers: { up: [], down: [] },
+    notes: notesOf(site),
+    warnings,
+  };
+
+  // Search Console carries the whole report, so without it there is none.
+  if (!site.gsc_site_url) throw new Error('Search Console is not connected for this site. Add its Search Console property in the site settings.');
+  let rows;
+  try {
+    rows = await Promise.all([
+      gsc.fetchRows(site.gsc_site_url, start, win.dataEnd, []), gsc.fetchRows(site.gsc_site_url, win.prev.start, win.prev.end, []),
+      gsc.fetchRows(site.gsc_site_url, start, win.dataEnd, ['query']), gsc.fetchRows(site.gsc_site_url, win.prev.start, win.prev.end, ['query']),
+      gsc.fetchRows(site.gsc_site_url, start, win.dataEnd, ['query', 'page']),
+    ]);
+  } catch (err) {
+    throw new Error(`Pulse could not read Search Console for ${site.gsc_site_url} (${short(err, 120)}). Pulse reads it as ${owner}: add that address as a user on the property in Search Console, under Settings, Users and permissions.`);
+  }
+  const [totalCur, totalPrev, cur, prev, curPages] = rows;
+  const t = rollup(totalCur), tp = rollup(totalPrev);
+  const split = r => ({ brand: rollup(r.filter(x => isBrand(x.query))), other: rollup(r.filter(x => !isBrand(x.query))) });
+  const now = split(cur), was = split(prev);
+  const hadLastWeek = tp.clicks > 0 || tp.impressions > 0;
+  data.search = {
+    clicks: t.clicks, prevClicks: hadLastWeek ? tp.clicks : null,
+    impressions: t.impressions, prevImpressions: hadLastWeek ? tp.impressions : null,
+    brandClicks: now.brand.clicks,
+    nonBrandClicks: now.other.clicks, prevNonBrandClicks: hadLastWeek ? was.other.clicks : null,
+    // Google keeps some searches private and never lists them by name.
+    privateClicks: Math.max(0, t.clicks - now.brand.clicks - now.other.clicks),
+    empty: !(t.clicks > 0) && !(t.impressions > 0),
+    firstWeek: !hadLastWeek,
+  };
+  data.keywords = scoreKeywords({ keywords, isBrand, cur, prev, curPages });
+  data.movers = findMovers(cur, prev, isBrand);
+
+  // Visits from search, as Google Analytics counts them.
+  let keyEvents = null;
+  if (site.ga4_property_id) {
+    try {
+      const ga = await ga4.fetchWeekPair(site.ga4_property_id, { start, end: win.dataEnd }, win.prev, { owner });
+      data.visits = { organic: ga.organic.cur, prevOrganic: ga.sessions.prev > 0 ? ga.organic.prev : null };
+      // No sessions at all means the property is not recording, so its
+      // "0 enquiries" would be an empty reading, not a count.
+      if (ga.sessions.cur > 0 || ga.sessions.prev > 0) keyEvents = ga.keyEvents;
+      else { data.visits = null; warnings.push(`Google Analytics property ${site.ga4_property_id} recorded no visits in either week, so its figures are left out.`); }
+    } catch (err) {
+      const robot = getGoogleServiceAccount()?.client_email || 'the Pulse robot';
+      warnings.push(`Pulse could not read Google Analytics property ${site.ga4_property_id} (${short(err, 220)}). In Analytics open Admin, Property access management, and give Viewer access to ${robot} or to ${owner}.`);
+    }
+  } else warnings.push('No Google Analytics property is set for this site, so "Search visits in Analytics" is left out.');
+
+  // Enquiries.
+  let fathomFirst = null;
+  if (getFathomToken() && site.fathom_site_id) {
+    try {
+      const f = await fathomEnquiries(fathom, site.fathom_site_id, win, today);
+      if (f) {
+        fathomFirst = f.first;
+        if (f.first <= win.dataEnd) {
+          const fairCompare = f.first <= win.prev.start;
+          data.enquiries = { source: 'fathom', count: f.count, prevCount: fairCompare ? f.prevCount : null, began: fairCompare ? null : f.first, parts: f.parts };
+        }
+      }
+    } catch (err) {
+      warnings.push(`Pulse could not read enquiry events from Fathom site ${site.fathom_site_id} (${short(err)}). The Fathom API key in Pulse has to belong to the Fathom account that owns that site: Fathom, Settings, API.`);
+    }
+  }
+  if (!data.enquiries && keyEvents) {
+    data.enquiries = { source: 'ga4', count: keyEvents.cur, prevCount: keyEvents.prev, began: null, parts: [], fathomFrom: fathomFirst };
+  }
+  return data;
+}
+
+// ---------- the story, in plain words ----------
+const posText = p => (p == null ? '' : p.toFixed(1));
+export const onPageOne = k => k.position != null && k.position <= 10.5;
+
+// A comparison a reader can check: the word, and last week's number.
+// Small tallies swing wildly in percentage terms, so under 12% or under
+// 8 either way reads as level, exactly as the full report treats them.
+export function weekChange(cur, prev) {
+  if (cur == null || prev == null) return null;
+  const diff = cur - prev;
+  if (Math.abs(diff) < 8 || (prev > 0 && Math.abs(diff / prev) < 0.12)) return { kind: 'level', text: 'Level' };
+  if (prev < 50) return { kind: diff > 0 ? 'up' : 'down', text: `${diff > 0 ? 'Up' : 'Down'} from ${n0(prev)}` };
+  return { kind: diff > 0 ? 'up' : 'down', text: `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(Math.round((diff / prev) * 100))}%` };
+}
+
+// Ranking movement in places, in words.
+export function moveText(places) {
+  if (places == null || !isFinite(places)) return null;
+  if (Math.abs(places) < 0.5) return { kind: 'level', text: 'Level' };
+  const size = Math.abs(places) >= 10 ? Math.abs(places).toFixed(0) : Math.abs(places).toFixed(1).replace(/\.0$/, '');
+  return { kind: places > 0 ? 'up' : 'down', text: `${places > 0 ? 'Up' : 'Down'} ${size}` };
+}
+
+// The headline numbers, for the page and the email alike. Each has the
+// word for how it moved and, beside it, last week's number, so the reader
+// can check the word. A source that could not be read has no cell.
+export function weeklyCells(data) {
+  const s = data.search, lastWeek = data.period.partial ? 'same days last week' : 'last week';
+  const versus = prev => (prev == null ? '' : `${n0(prev)} ${lastWeek}`);
+  const cells = [
+    { label: 'Visitors from Google', value: n0(s.clicks), note: weekChange(s.clicks, s.prevClicks), sub: versus(s.prevClicks) },
+    { label: 'Non-brand Google visitors', value: n0(s.nonBrandClicks), note: weekChange(s.nonBrandClicks, s.prevNonBrandClicks), sub: versus(s.prevNonBrandClicks) },
+  ];
+  if (data.visits) cells.push({ label: 'Search visits in Analytics', value: n0(data.visits.organic), note: weekChange(data.visits.organic, data.visits.prevOrganic), sub: versus(data.visits.prevOrganic) });
+  const e = data.enquiries;
+  if (e) {
+    const from = e.began && e.began > data.period.start ? `Counted from ${formatDate(e.began, { day: 'numeric', month: 'short' })}` : e.began ? 'First full week counted' : '';
+    cells.push({ label: 'Enquiries', value: n0(e.count), note: from ? { kind: 'level', text: from } : weekChange(e.count, e.prevCount), sub: from ? '' : versus(e.prevCount) });
+  }
+  return cells;
+}
+
+export function enquiryNote(data) {
+  const e = data.enquiries;
+  if (!e) return '';
+  const day = iso => formatDate(iso, { day: 'numeric', month: 'long', year: 'numeric' });
+  if (e.source === 'fathom') {
+    const what = 'Enquiries are forms sent, phone number taps and email taps, counted without cookies so every visitor is included.';
+    if (e.began && e.began > data.period.start) return `${what} This counting began on ${day(e.began)}, so the figure covers from that date.`;
+    if (e.began) return `${what} This counting began on ${day(e.began)}, so there is no full week before it to compare with yet.`;
+    return what;
+  }
+  const ga = 'Enquiries are counted by Google Analytics here, which only sees visitors who accept cookies, so the true number is higher.';
+  return e.fathomFrom ? `${ga} From ${day(e.fathomFrom)} forms sent, phone taps and email taps are counted without cookies, and later reports use that fuller count.` : ga;
+}
+
+// The sentences shared by the email and the page.
+export function weeklyStory(data) {
+  const s = data.search, p = data.period, name = data.site.clientName;
+  const lastWeek = p.partial ? 'in the same days last week' : 'last week';
+  const total = data.keywords.length;
+  const showing = data.keywords.filter(k => k.position != null);
+  const pageOne = data.keywords.filter(onPageOne);
+  const lines = [];
+
+  let lead = `Google sent ${n0(s.clicks)} visitor${s.clicks === 1 ? '' : 's'} to the website ${p.partial ? 'so far this week' : 'this week'}`;
+  if (s.prevClicks == null) lead += '.';
+  else if (s.clicks === s.prevClicks) lead += `, the same as ${lastWeek}.`;
+  else lead += `, ${s.clicks > s.prevClicks ? 'up' : 'down'} from ${n0(s.prevClicks)} ${lastWeek}.`;
+  const ranks = total === 0 ? ''
+    : pageOne.length === 0 ? `None of your ${total} key searches is on page one of Google yet.`
+    : pageOne.length === total ? `You are on page one of Google for ${total === 1 ? 'your key search' : `all ${total} of your key searches`}.`
+    : `You are on page one of Google for ${pageOne.length} of your ${total} key searches.`;
+  const standfirst = [lead, ranks].filter(Boolean).join(' ');
+
+  const named = s.brandClicks, other = s.nonBrandClicks, hidden = s.privateClicks;
+  const splitLine = s.clicks > 0
+    ? `Of those ${n0(s.clicks)}, ${n0(named)} searched for ${name} by name, ${n0(other)} found you through other searches and ${n0(hidden)} came from private searches, which Google counts but does not name.`
+    : '';
+  if (splitLine) lines.push(splitLine);
+
+  const steady = data.keywords.filter(k => k.movement != null && k.impressions >= 10 && k.prevImpressions >= 10);
+  const best = [...steady].sort((a, b) => b.movement - a.movement)[0];
+  const worst = [...steady].sort((a, b) => a.movement - b.movement)[0];
+  if (best && best.movement >= 1) lines.push(`Biggest climb: "${best.keyword}", up ${Math.abs(best.movement).toFixed(1)} places to position ${posText(best.position)}.`);
+  if (worst && worst.movement <= -1 && worst !== best) lines.push(`Biggest slip: "${worst.keyword}", down ${Math.abs(worst.movement).toFixed(1)} places to position ${posText(worst.position)}.`);
+  const missing = data.keywords.filter(k => k.position == null);
+  if (showing.length && missing.length) {
+    lines.push(`Not in Google's results yet: ${missing.slice(0, 4).map(k => `"${k.keyword}"`).join(', ')}${missing.length > 4 ? ` and ${missing.length - 4} more` : ''}.`);
+  }
+  return { standfirst, splitLine, lines, pageOne: pageOne.length, showing: showing.length, total };
+}
+
+// ---------- the sense check ----------
+// The weekly page is written from the numbers by rule, so there is no
+// writing to second-guess. What can go wrong is the data, or notes left
+// over from an earlier week. Same shape as sensecheck.js returns, so the
+// owner's banner, the held flow and the history line all work unchanged.
+//   staleNotes: these notes already went out in a report for an earlier week.
+export function weeklyCheck(data, { staleNotes = false } = {}) {
+  const holds = [], notes = [];
+  const s = data.search, p = data.period;
+  if (!p.partial && s.prevClicks != null && s.prevClicks >= 50 && s.clicks <= s.prevClicks * 0.25) {
+    holds.push(`Clicks from Google fell from ${n0(s.prevClicks)} to ${n0(s.clicks)} in a week. Check Search Console for a penalty, a noindex tag or a property mix-up before the client reads it.`);
+  }
+  if (staleNotes) holds.push('"What we did this week" still carries the notes from an earlier week\'s report. Update them in the site settings, or clear them, before this goes out.');
+  const story = weeklyStory(data);
+  // The owner's own notes are left out of this check: they are printed
+  // as written.
+  const text = [story.standfirst, ...story.lines, enquiryNote(data)].join('\n');
+  const broken = text.match(/\b(undefined|NaN|\[object Object\]|Infinity)\b/);
+  if (broken) holds.push(`The report text contains "${broken[1]}", which means a figure failed to fill in.`);
+
+  if (p.partial) notes.push(`Part week: this covers ${spanText(p.start, p.dataEnd)} only, set against the same ${p.days === 1 ? 'day' : `${p.days} days`} of the week before. The last day or two can still rise as Google finishes counting.`);
+  if (s.firstWeek) notes.push('Search Console has nothing for the week before, so no comparisons are shown.');
+  notes.push(...data.warnings);
+  const e = data.enquiries;
+  if (!e) notes.push('No enquiry count is available yet (no enquiry events in Fathom and no key events in Google Analytics), so that figure is left out.');
+  else if (e.source === 'ga4') notes.push(e.fathomFrom ? `Enquiries come from Google Analytics key events this time: Fathom's enquiry events only began on ${e.fathomFrom}, after these days.` : 'Enquiries come from Google Analytics key events: Fathom has no enquiry events for this site yet.');
+  else if (e.began) notes.push(`Fathom enquiry events began on ${e.began}, and the report says so.`);
+  if (!data.notes.length) notes.push('There are no "What we did this week" notes for this site, so that box is left out. Add them in the site settings.');
+  if (story.total && !story.showing) notes.push('None of the key searches showed in Google at all this week.');
+  return { outcome: holds.length ? 'hold' : 'pass', holds, notes, reviewedBy: 'rules', swapped: false };
+}

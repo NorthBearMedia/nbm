@@ -80,6 +80,26 @@ export async function fetchMonthly(siteUrl, start, end) {
   return [...by.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
+// Every row for a period, for the weekly rankings report. Asks for fresh
+// data as well as settled data (dataState 'all'), so a week that ended
+// three days ago is complete, and pages through the result 5,000 rows at
+// a time. dimensions [] gives the one totals row, which also counts the
+// searches Google keeps private and never lists by name.
+export async function fetchRows(siteUrl, start, end, dimensions = []) {
+  const out = [];
+  for (let startRow = 0; startRow < 50_000; startRow += 5000) {
+    const data = await query(siteUrl, { startDate: start, endDate: end, dimensions, rowLimit: 5000, startRow, dataState: 'all' });
+    const rows = data.rows || [];
+    for (const r of rows) {
+      const row = { clicks: r.clicks || 0, impressions: r.impressions || 0, position: r.position || 0 };
+      dimensions.forEach((d, i) => { row[d] = r.keys?.[i]; });
+      out.push(row);
+    }
+    if (rows.length < 5000 || !dimensions.length) break;
+  }
+  return out;
+}
+
 export async function testConnection(siteUrl) {
   await query(siteUrl, { startDate: '2024-01-01', endDate: '2024-01-02', dimensions: [], rowLimit: 1 });
   return true;

@@ -249,6 +249,40 @@ export async function fathomReferrers(fathomSiteId, start, end, limit = 100) {
   return rows(d).map(r => ({ host: String(r.referrer_hostname || ''), visits: num(r.visits) })).filter(r => r.host);
 }
 
+// ---- Events (enquiries), for the weekly rankings report ----
+// Fathom knows an event by its name within a site ("Phone tap"). These
+// need no cookies, so they count every visitor, including the ones who
+// turn Google Analytics down.
+
+// Every event name this site has ever recorded.
+export async function listEvents(fathomSiteId) {
+  const d = await fathomGet(`/sites/${encodeURIComponent(fathomSiteId)}/events`, {});
+  return rows(d).map(e => String(e.name || '').trim()).filter(Boolean);
+}
+
+// How many times one event happened on each day from `from` to `to`.
+// Days with none are left out by Fathom. Returns [{ date, count }],
+// oldest first.
+export async function eventDaily(fathomSiteId, name, from, to) {
+  const ask = {
+    entity: 'event', entity_name: name, aggregates: 'conversions',
+    date_from: dt(from), date_to: dt(to, true), date_grouping: 'day', limit: 1000, timezone: 'Europe/London',
+  };
+  let d;
+  try {
+    d = await fathomGet('/aggregations', { ...ask, site_id: fathomSiteId });
+  } catch (err) {
+    // Fathom has asked for the site in two ways over time. If the current
+    // way is turned down, the older one gets a single try.
+    if (!/Fathom API 4\d\d/.test(String(err.message || ''))) throw err;
+    d = await fathomGet('/aggregations', { ...ask, entity_id: fathomSiteId });
+  }
+  return rows(d)
+    .map(r => ({ date: String(r.date || r.date_formatted || r.timestamp || '').slice(0, 10), count: num(r.conversions) }))
+    .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.count > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export async function testConnection() {
   await listSites();
   return true;
