@@ -1253,7 +1253,7 @@ add_filter('wpseo_metadesc', function ($desc) {
     $parts = array();
     $price = preg_replace('/[^0-9.]/', '', nbm_f('supplied_price', $id));
     if ($price !== '') {
-        $parts[] = '£' . number_format((float) $price) . (nbm_f('vat_excluded', $id) ? ' + VAT' : '');
+        $parts[] = '£' . number_format((float) $price) . (nbm_price_plus_vat($id) ? ' + VAT' : '');
     }
     $miles = preg_replace('/[^0-9]/', '', nbm_f('mileage', $id));
     if ($miles !== '') { $parts[] = number_format((int) $miles) . ' miles'; }
@@ -1329,7 +1329,10 @@ add_action('wp_head', function () {
                 'priceCurrency' => 'GBP',
                 'availability'  => 'https://schema.org/InStock',
                 'url'           => get_permalink($id),
-                'valueAddedTaxIncluded' => nbm_f('vat_excluded', $id) ? false : true,
+                'priceSpecification' => array(
+                    '@type' => 'PriceSpecification', 'price' => (float) $price, 'priceCurrency' => 'GBP',
+                    'valueAddedTaxIncluded' => ! nbm_price_plus_vat($id),
+                ),
                 'seller'        => array('@type' => 'AutoDealer', 'name' => 'Steadplan'),
             );
         }
@@ -1789,13 +1792,18 @@ function nbm_stock_cards( $args = array() ) {
     return $h . '</div>';
 }
 
+/** True when the site shows this price "+ VAT" (same rule as the showroom and van pages). */
+function nbm_price_plus_vat( $id ) {
+    return 'Van' === (string) nbm_f( 'vehicle_type', $id ) && 'Yes' !== (string) nbm_f( 'vat_excluded', $id );
+}
+
 /** One stock card, styled like the showroom: photo, name, condition and miles, price. */
 function nbm_stock_card( $id ) {
     $photos = nbm_vehicle_photos( $id );
     $img    = $photos ? nbm_at_img( $photos[0], 'w480h360' ) : get_template_directory_uri() . '/images/thumb.jpg';
     $price  = preg_replace( '/[^0-9.]/', '', nbm_f( 'supplied_price', $id ) );
     $miles  = preg_replace( '/[^0-9]/', '', nbm_f( 'mileage', $id ) );
-    $vat    = nbm_f( 'vat_excluded', $id ) ? ' + VAT' : '';
+    $vat    = nbm_price_plus_vat( $id ) ? ' + VAT' : '';
     $cond   = ucfirst( strtolower( (string) nbm_f( 'condition', $id ) ) );
     $label  = function_exists( 'nbm_vehicle_short_label' ) ? nbm_vehicle_short_label( $id ) : nbm_vehicle_label( $id );
     $meta   = array_filter( array( $cond, '' !== $miles ? number_format( (int) $miles ) . ' miles' : '' ) );

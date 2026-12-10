@@ -71,7 +71,7 @@ $nbm_show_first = 8;
 @media(max-width:1099px){.nbm-tge-hero{padding:125px 0 60px}}
 .nbm-tge-hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:60px;align-items:center}
 @media(max-width:899px){.nbm-tge-hero-grid{grid-template-columns:minmax(0,1fr);gap:36px}}
-.nbm-tge-hero h1{font-size:clamp(42px,5.6vw,82px);line-height:1;margin:0 0 24px}
+.nbm-tge-hero h1{font-size:clamp(42px,5.4vw,78px);line-height:1;margin:0 0 24px;text-wrap:balance}
 .nbm-tge-hero .lead{font-size:clamp(18px,1.45vw,21px);line-height:1.55;color:#d6d7da;max-width:54ch;margin:0 0 32px}
 .nbm-btns{display:flex;flex-wrap:wrap;gap:12px}
 .nbm-tge-hero figure{margin:0;border-radius:22px;overflow:hidden;aspect-ratio:4/3;background:#1F2125}
