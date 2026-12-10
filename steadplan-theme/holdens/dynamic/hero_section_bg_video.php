@@ -19,18 +19,15 @@
 
                     if ( is_front_page() ) {                        
                         // echo '<iframe style="opacity:0;" class="vimeoVid topBG desktopVid" src="https://player.vimeo.com/video/869253435?&amp;autoplay=1&amp;loop=1&amp;autopause=0&amp;muted=1&amp;background=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen="" title="Banner UK" data-ready="true" frameborder="0"></iframe>';
-                        echo '<video style="opacity:0;" class="vimeoVid topBG desktopVid" style="opacity:0;" autoplay muted loop playsinline preload="auto">
-                            <!-- Cloudflare Holdens Account - holdensdigital@gmail.com -->
-                            <source src="https://media.holdens.space/steadplan/steadplan_promo_video.webm" type="video/webm">
-                            <source src="https://media.holdens.space/steadplan/steadplan_promo_video.mp4" type="video/mp4">
-                            Your browser does not support the video tag.
+                        // NBM 1.3.2: the videos now live in this site's uploads instead of Holdens' Cloudflare
+                        // account, re-encoded (desktop 10 MB instead of a 39 MB AV1 file) with a poster frame.
+                        $nbmVid = nbm_video_url( '' );
+                        echo '<video style="opacity:0;" class="vimeoVid topBG desktopVid" autoplay muted loop playsinline preload="auto" poster="' . esc_url( $nbmVid . 'hero-desktop-poster.jpg' ) . '">
+                            <source src="' . esc_url( $nbmVid . 'hero-desktop.mp4' ) . '" type="video/mp4">
                         </video>';
                         // echo '<iframe style="opacity:0;" class="vimeoVid topBG mobileVid" src="https://player.vimeo.com/video/869061484?&amp;autoplay=1&amp;loop=1&amp;autopause=0&amp;muted=1&amp;background=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen="" title="Banner UK" data-ready="true" frameborder="0"></iframe>';
-                        echo '<video style="opacity:0;" class="vimeoVid topBG mobileVid" style="opacity:0;" autoplay muted loop playsinline preload="auto">
-                        <!-- Cloudflare Holdens Account - holdensdigital@gmail.com -->
-                        <source src="https://media.holdens.space/steadplan/steadplan_promo_mobile.webm" type="video/webm">
-                        <source src="https://media.holdens.space/steadplan/steadplan_promo_mobile.mp4" type="video/mp4">
-                        Your browser does not support the video tag.
+                        echo '<video style="opacity:0;" class="vimeoVid topBG mobileVid" autoplay muted loop playsinline preload="auto" poster="' . esc_url( $nbmVid . 'hero-mobile-poster.jpg' ) . '">
+                        <source src="' . esc_url( $nbmVid . 'hero-mobile.mp4' ) . '" type="video/mp4">
                     </video>';
                     } else {
                         echo '<iframe style="opacity:0;" class="vimeoVid topBG" src="https://player.vimeo.com/video/' . $video_id . '&amp;autoplay=1&amp;loop=1&amp;autopause=0&amp;muted=1&amp;background=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen="" title="Banner UK" data-ready="true" frameborder="0"></iframe>';

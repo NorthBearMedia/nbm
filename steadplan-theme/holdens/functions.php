@@ -1142,7 +1142,7 @@ function redirect_404_vehicle_to_showroom() {
     // Check if this is a 404 and if the queried object is of post type 'vehicle'
     if (is_404() && get_query_var('post_type') === 'vehicle') {
         // Redirect to the /showroom page
-        wp_redirect(home_url('/showroom'), 301); // 301 is the status code for 'Moved Permanently'
+        wp_redirect(home_url('/showroom/'), 301); // 301 is the status code for 'Moved Permanently'
         exit;
     }
 }
@@ -1907,3 +1907,130 @@ add_action( 'template_redirect', function () {
     echo implode( "\n", $lines ) . "\n";
     exit;
 }, 1 );
+
+// ═══ NBM 1.3.2: fixes from the 10 Dec site check ════════════════════════════
+
+/** Vehicle filter taxonomies that act as landing pages. */
+function nbm_vehicle_taxonomies() {
+    return array( 'body_type', 'cab_type', 'fuel_type', 'colour', 'wheelbase_type' );
+}
+
+/** "Panel vans for sale", "Electric vans for sale", "White vans for sale". */
+function nbm_term_heading( $term = null ) {
+    $term = $term ? $term : get_queried_object();
+    if ( ! $term || empty( $term->name ) ) { return 'Vans for sale'; }
+    $name = trim( $term->name );
+    if ( 'body_type' === $term->taxonomy ) {
+        $plural = preg_match( '/(s|sh|ch|x)$/i', $name ) ? $name . 'es' : $name . 's';
+        return ucfirst( strtolower( $plural ) ) . ' for sale';
+    }
+    if ( 'cab_type' === $term->taxonomy ) { return ucfirst( strtolower( $name ) ) . ' vans and trucks for sale'; }
+    return ucfirst( strtolower( $name ) ) . ' vans for sale';
+}
+
+// Filter pages list every matching van on one page, like the showroom.
+add_action( 'pre_get_posts', function ( $q ) {
+    if ( is_admin() || ! $q->is_main_query() || ! $q->is_tax( nbm_vehicle_taxonomies() ) ) { return; }
+    $q->set( 'post_type', 'vehicle' );
+    $q->set( 'posts_per_page', 60 );
+} );
+
+add_filter( 'wpseo_title', function ( $title ) {
+    if ( is_tax( nbm_vehicle_taxonomies() ) ) {
+        $h = nbm_term_heading();
+        return ucfirst( $h ) . ' | New & Used MAN TGE | Steadplan';
+    }
+    return $title;
+}, 45 );
+add_filter( 'wpseo_metadesc', function ( $desc ) {
+    if ( is_tax( nbm_vehicle_taxonomies() ) ) {
+        $t = get_queried_object();
+        $n = isset( $t->count ) ? (int) $t->count : 0;
+        return ( $n ? $n . ' ' : '' ) . strtolower( nbm_term_heading() ) . ' at Steadplan Leeds, Burnley and Rochdale, including new and used MAN TGE models. Photos, prices and full specs, updated daily.';
+    }
+    // Blog posts were all carrying the site's generic description.
+    if ( is_singular( 'post' ) && ( '' === trim( (string) $desc ) || 0 === strpos( $desc, "We're a leading commercial vehicle dealership" ) || 0 === strpos( $desc, 'We&#039;re a leading' ) ) ) {
+        $p    = get_queried_object();
+        $text = has_excerpt( $p ) ? $p->post_excerpt : $p->post_content;
+        $text = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( strip_shortcodes( $text ) ) ) );
+        if ( '' !== $text ) {
+            if ( function_exists( 'mb_strlen' ) && mb_strlen( $text ) > 155 ) {
+                $cut  = mb_substr( $text, 0, 152 );
+                $sp   = mb_strrpos( $cut, ' ' );
+                $text = rtrim( mb_substr( $cut, 0, $sp ? $sp : 152 ), " ,.;:-" ) . '...';
+            }
+            return $text;
+        }
+    }
+    return $desc;
+}, 45 );
+
+// Old author archives (a Holdens developer) and stray tags stay out of Google; empty
+// filter pages too.
+add_filter( 'wpseo_robots', function ( $robots ) {
+    if ( is_author() || is_tag() ) { return 'noindex, follow'; }
+    if ( is_tax( nbm_vehicle_taxonomies() ) ) {
+        $t = get_queried_object();
+        if ( isset( $t->count ) && 0 === (int) $t->count ) { return 'noindex, follow'; }
+    }
+    return $robots;
+}, 20 );
+add_filter( 'wpseo_sitemap_exclude_author', function () { return array(); } );
+add_filter( 'wpseo_sitemap_exclude_taxonomy', function ( $exclude, $taxonomy ) {
+    return 'post_tag' === $taxonomy ? true : $exclude;
+}, 11, 2 );
+
+/** "New MAN TGE 3.180 BiTurbo LION XC Auto 4WD High Roof Panel Van, Indium Grey" */
+function nbm_vehicle_short_label( $post_id ) {
+    $d = ' ' . get_the_title( $post_id ) . ' ';
+    $d = preg_replace( '/\s2\.0\s/', ' ', $d );
+    $d = preg_replace( '/\b(\d)(\d{3})d\b/', '$1.$2', $d );
+    $d = preg_replace( '/\(s\/s\)|\bEuro\s*6\b|\b\d+dr\b|\(\d+\s*ps\)|\bDiesel\b|\bStandard\b/i', ' ', $d );
+    $d = trim( preg_replace( '/\s+/', ' ', $d ) );
+    $model = nbm_f( 'model', $post_id );
+    if ( $model ) { $d = preg_replace( '/^' . preg_quote( $model, '/' ) . '\s+/i', '', $d ); }
+    $body = nbm_f( 'body_type', $post_id );
+    $out  = trim( nbm_f( 'make', $post_id ) . ' ' . nbm_f( 'model', $post_id ) . ' ' . $d );
+    if ( $body && false === stripos( $out, $body ) ) { $out .= ' ' . $body; }
+    $colour = nbm_f( 'colour', $post_id );
+    if ( $colour ) { $out .= ', ' . ucwords( strtolower( $colour ) ); }
+    return $out;
+}
+
+// Van titles: shorter, with colour, and a stock reference when vans are otherwise identical.
+add_filter( 'wpseo_title', function ( $title ) {
+    if ( ! is_singular( 'vehicle' ) ) { return $title; }
+    $id    = get_queried_object_id();
+    $cond  = ucfirst( strtolower( nbm_f( 'condition', $id ) ) );
+    $label = nbm_vehicle_short_label( $id );
+    $twins = get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'title' => get_the_title( $id ),
+        'numberposts' => 20, 'fields' => 'ids', 'post__not_in' => array( $id ) ) );
+    foreach ( $twins as $t ) {
+        if ( nbm_f( 'colour', $t ) === nbm_f( 'colour', $id ) ) {
+            $ref = strtoupper( substr( preg_replace( '/[^a-z0-9]/i', '', (string) get_post_meta( $id, 'vehicle_id', true ) ), -6 ) );
+            if ( $ref ) { $label .= ' (Ref ' . $ref . ')'; }
+            break;
+        }
+    }
+    return trim( ( 'New' === $cond || 'Used' === $cond ? $cond . ' ' : '' ) . $label ) . ' | Steadplan';
+}, 50 );
+
+// Organisation details for Google's knowledge panel. Yoast already outputs the Organization;
+// add the profiles the site footer links to (and the YouTube channel) plus a description.
+add_filter( 'wpseo_schema_organization', function ( $data ) {
+    $same = ( isset( $data['sameAs'] ) && is_array( $data['sameAs'] ) ) ? $data['sameAs'] : array();
+    foreach ( array( 'https://www.instagram.com/steadplanltd/', 'https://www.tiktok.com/@steadplanltd', 'https://www.youtube.com/@steadplansales' ) as $u ) {
+        if ( ! in_array( $u, $same, true ) ) { $same[] = $u; }
+    }
+    $data['sameAs'] = array_values( $same );
+    if ( empty( $data['description'] ) ) {
+        $data['description'] = "One of the UK's leading MAN TGE van dealers, with branches in Leeds, Burnley and Rochdale.";
+    }
+    return $data;
+} );
+
+/** Homepage and promo videos live in uploads/nbm-video/ (moved there once), so theme updates stay small. */
+function nbm_video_url( $file ) {
+    $u = wp_upload_dir( null, false );
+    return set_url_scheme( trailingslashit( $u['baseurl'] ) . 'nbm-video/' . $file );
+}

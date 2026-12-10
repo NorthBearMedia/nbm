@@ -29,7 +29,7 @@
         <section class="oneColText pureText onScreen">
             <div class="wrapper">
                 <div class="titleWrapper">
-                    <a class="backTo" href="/careers" style="transform:translateX(50px);opacity:0;"><svg xmlns="http://www.w3.org/2000/svg" width="35.26" height="35.261" viewBox="0 0 35.26 35.261"><g transform="translate(1.5 1.061)"><g transform="translate(0 7.277)"><path d="M-38.209,0V25.423h25.422" transform="translate(38.209)" fill="none" stroke="#6f49f6" stroke-width="3"/></g><g transform="translate(0.332 0)"><path d="M-48.646-16.278l32.367-32.368" transform="translate(48.646 48.646)" fill="none" stroke="#6f49f6" stroke-width="3"/></g></g></svg> Back to Careers</a>
+                    <a class="backTo" href="/careers/" style="transform:translateX(50px);opacity:0;"><svg xmlns="http://www.w3.org/2000/svg" width="35.26" height="35.261" viewBox="0 0 35.26 35.261"><g transform="translate(1.5 1.061)"><g transform="translate(0 7.277)"><path d="M-38.209,0V25.423h25.422" transform="translate(38.209)" fill="none" stroke="#6f49f6" stroke-width="3"/></g><g transform="translate(0.332 0)"><path d="M-48.646-16.278l32.367-32.368" transform="translate(48.646 48.646)" fill="none" stroke="#6f49f6" stroke-width="3"/></g></g></svg> Back to Careers</a>
                     <h1 class="entry-title revealTitle"><?php the_title(); ?></h1>          
                 </div>                
                 <div class="leftSide" style="transform:translateY(50px);opacity:0;">

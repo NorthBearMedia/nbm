@@ -63,12 +63,12 @@
         <div class="wrapper">
             <div class="copy">
                 <span>&copy; Steadplan</span>
-                <a href="<?php echo esc_url( home_url( '/' ) ); ?>cookie-policy">Cookie Policy</a>
-                <a href="<?php echo esc_url( home_url( '/' ) ); ?>privacy-policy">Privacy Policy</a>
-                <a href="<?php echo esc_url( home_url( '/' ) ); ?>terms-conditions">Terms</a>
-                <a href="<?php echo esc_url( home_url( '/' ) ); ?>leeds">Leeds</a>
-                <a href="<?php echo esc_url( home_url( '/' ) ); ?>rochdale">Rochdale</a>
-                <a href="<?php echo esc_url( home_url( '/' ) ); ?>burnley">Burnley</a>
+                <a href="<?php echo esc_url( home_url( '/' ) ); ?>cookie-policy/">Cookie Policy</a>
+                <a href="<?php echo esc_url( home_url( '/' ) ); ?>privacy-policy/">Privacy Policy</a>
+                <a href="<?php echo esc_url( home_url( '/' ) ); ?>terms-conditions/">Terms</a>
+                <a href="<?php echo esc_url( home_url( '/' ) ); ?>leeds/">Leeds</a>
+                <a href="<?php echo esc_url( home_url( '/' ) ); ?>rochdale/">Rochdale</a>
+                <a href="<?php echo esc_url( home_url( '/' ) ); ?>burnley/">Burnley</a>
                 <?php if ( get_page_by_path( 'man-tge-for-sale' ) ) : ?><a href="<?php echo esc_url( home_url( '/man-tge-for-sale/' ) ); ?>">MAN TGE for sale</a><?php endif; ?>
             </div>
         </div>

@@ -37,7 +37,7 @@ get_header();
 
         <section class="galleryArea">
             <div class="wrapper">
-                <a class="backTo" href="<?php echo home_url('/showroom'); ?>"><svg xmlns="http://www.w3.org/2000/svg" width="35.26" height="35.261" viewBox="0 0 35.26 35.261">
+                <a class="backTo" href="<?php echo home_url('/showroom/'); ?>"><svg xmlns="http://www.w3.org/2000/svg" width="35.26" height="35.261" viewBox="0 0 35.26 35.261">
                         <g transform="translate(1.5 1.061)">
                             <g transform="translate(0 7.277)">
                                 <path d="M-38.209,0V25.423h25.422" transform="translate(38.209)" fill="none" stroke="#6f49f6" stroke-width="3" />
