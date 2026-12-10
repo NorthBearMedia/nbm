@@ -552,9 +552,9 @@ function showSiteModal(site = null) {
           <input name="target_keywords" value="${esc(site?.target_keywords)}" placeholder="e.g. care home derby, respite care ripley, dementia care">
           <div class="help">Comma-separated. Reports & dashboard show where they rank for each — including "not appearing yet".</div></div>
 
-        <div class="field full"><label>Target keywords (their ideal Google searches)</label>
-          <input name="target_keywords" value="${esc(site?.target_keywords)}" placeholder="e.g. care home derby, respite care ripley, dementia care">
-          <div class="help">Comma-separated. Reports & dashboard show where they rank for each — including "not appearing yet".</div></div>
+        <div class="field full"><label>This week's work (weekly rankings report)</label>
+          <textarea name="weekly_notes" rows="4" placeholder="One line per item, e.g. Homepage retitled for MAN TGE vans">${esc(site?.weekly_notes)}</textarea>
+          <div class="help">Used when the frequency is Weekly and target keywords are set: the report becomes a one-page rankings sheet, and these lines show under "What we are doing". Leave blank to hide the box.</div></div>
 
         <div class="full" style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
           <strong style="font-size:13px">Data sources</strong>

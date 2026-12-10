@@ -127,7 +127,7 @@ function reportEmailText(site, data, periodText) {
   return lines.join('\n');
 }
 
-export async function sendReportEmail(site, data, pdfBuffer, periodText, filename) {
+export async function sendReportEmail(site, data, pdfBuffer, periodText, filename, overrides = {}) {
   const realTo = site.contact_emails.split(',').map(e => e.trim()).filter(Boolean);
   if (!realTo.length) throw new Error('No contact email set for this client');
   // A site reaches its actual CLIENT only when the owner has switched THAT
@@ -140,7 +140,7 @@ export async function sendReportEmail(site, data, pdfBuffer, periodText, filenam
   const test = !live;
   const to = test ? [getOwnerEmail()] : realTo;
   const subject = (test ? `[PREVIEW — would send to ${realTo.join(', ')}] ` : '')
-    + `Your website report — ${site.client_name} (${periodText})`;
+    + (overrides.subject || `Your website report — ${site.client_name} (${periodText})`);
   const replyTo = getReplyTo();
   await mailer().sendMail({
     from: getEmailFrom(),
@@ -148,8 +148,8 @@ export async function sendReportEmail(site, data, pdfBuffer, periodText, filenam
     bcc: test ? undefined : (getEmailBcc() || undefined),
     replyTo: replyTo || undefined,
     subject,
-    html: reportEmailHtml(site, data, periodText),
-    text: reportEmailText(site, data, periodText),
+    html: overrides.html || reportEmailHtml(site, data, periodText),
+    text: overrides.text || reportEmailText(site, data, periodText),
     headers: replyTo ? { 'List-Unsubscribe': `<mailto:${replyTo}?subject=Unsubscribe%20${encodeURIComponent(site.domain || site.client_name)}>` } : undefined,
     attachments: [
       { filename, content: pdfBuffer, contentType: 'application/pdf' },

@@ -80,6 +80,8 @@ function addColumnIfMissing(table, column, definition) {
 }
 addColumnIfMissing('sites', 'fathom_site_id', "TEXT DEFAULT ''");
 addColumnIfMissing('sites', 'target_keywords', "TEXT DEFAULT ''");
+// Free-text "what we're doing this week" lines for the weekly rankings report.
+addColumnIfMissing('sites', 'weekly_notes', "TEXT DEFAULT ''");
 // Per-site Live holdback: 1 = reports for this site go only to the owner
 // even when the global delivery mode is Live. (Legacy — superseded by
 // delivery_live below; kept so no migration is destructive.)
