@@ -1228,9 +1228,12 @@ function nbm_vehicle_label($post_id) {
  */
 add_filter('wpseo_title', function ($title) {
     if (!is_singular('vehicle')) { return $title; }
-    $label = nbm_vehicle_label(get_queried_object_id());
+    $id    = get_queried_object_id();
+    $label = nbm_vehicle_label($id);
     if ($label === '') { return $title; }
-    return $label . ' | ' . get_bloginfo('name');
+    $cond  = ucfirst(strtolower(nbm_f('condition', $id)));
+    // NBM 1.3.1: "Used MAN TGE ... for Sale", matching how buyers search.
+    return trim(($cond === 'New' || $cond === 'Used' ? $cond . ' ' : '') . $label) . ' for Sale | ' . get_bloginfo('name');
 }, 20);
 
 /** Vehicle meta descriptions, generated from the live stock data. */
@@ -1792,7 +1795,7 @@ function nbm_stock_css() {
     if ( $done ) { return ''; }
     $done = true;
     return '<style>.nbm-stock{padding:60px 0;background:#f4f4f6}.nbm-stock .wrapper{max-width:1240px;margin:0 auto;padding:0 20px}'
-        . '.nbm-stock h2{font-size:clamp(26px,3vw,40px);margin:0 0 8px}.nbm-stock p.lead{margin:0 0 26px;max-width:70ch}'
+        . '.nbm-stock h2{font-size:clamp(26px,3vw,40px);margin:0 0 8px;color:#101010}.nbm-stock p.lead{margin:0 0 26px;max-width:70ch;color:#2B2E34}.nbm-stock p.lead a{color:#6F49F6}'
         . '.nbm-stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}'
         . '.nbm-stock-card{display:flex;flex-direction:column;background:#fff;border-radius:10px;overflow:hidden;text-decoration:none;color:#101010;box-shadow:0 1px 3px rgba(0,0,0,.08)}'
         . '.nbm-stock-card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block}'

@@ -32,7 +32,9 @@ $nbm_faq = array(
 .nbm-tge-hero .btns a{display:inline-block;margin:0 10px 10px 0;padding:13px 24px;border-radius:30px;font-weight:600;text-decoration:none}
 .nbm-tge-hero .btn-main{background:#e3f74d;color:#101010}.nbm-tge-hero .btn-alt{border:1px solid #fff;color:#fff}
 .nbm-tge-section{padding:60px 0}.nbm-tge-section:nth-of-type(even){background:#f4f4f6}
-.nbm-tge-section h2{font-size:clamp(26px,3vw,40px);margin:0 0 14px}
+.nbm-tge-section h2{font-size:clamp(26px,3vw,40px);margin:0 0 14px;color:#101010}
+.nbm-tge-section h3,.nbm-tge-section p,.nbm-tge-section li,.nbm-tge-faq summary{color:#2B2E34}
+.nbm-tge-section a{color:#6F49F6}
 .nbm-tge-section p,.nbm-tge-section li{font-size:17px;line-height:1.6;max-width:75ch}
 .nbm-tge-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px}
 .nbm-tge-cols h3{margin:0 0 8px;font-size:20px}
@@ -137,5 +139,14 @@ echo wp_json_encode( array(
     }, $nbm_faq ),
 ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 ?></script>
+
+<script>
+// The theme hides the header until each template's intro animation brings it in.
+document.addEventListener('DOMContentLoaded', function () {
+    var h = document.querySelector('header');
+    if (!h) return;
+    if (window.gsap) { gsap.to(h, { y: 0, duration: .3 }); } else { h.style.transform = 'none'; }
+});
+</script>
 
 <?php get_footer(); ?>

@@ -40,6 +40,41 @@ $sample = get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish'
 $out['sample_vans'] = array_map( function ( $p ) { return get_permalink( $p ); }, $sample );
 $out['vans_live'] = (int) wp_count_posts( 'vehicle' )->publish;
 
+
+// 3. Descriptions for site photos that had none (written from the photos themselves).
+$nbm_alts = array(
+    "2023/09/FU2A1197.jpg" => "MAN TGE 3.180 badge on the back of a dark grey van",
+    "2023/09/FU2A1371-1.jpg" => "Black leather crew bench with green diamond stitching in a MAN TGE crew van",
+    "2023/09/Fleet-Sales-Image.jpg" => "Five new MAN trucks lined up for a fleet delivery",
+    "2023/09/MAN-TGE-Edstrom-1.jpg" => "MAN TGE van fitted with Edstrom racking, drawers and green parts bins",
+    "2023/09/MAN-TGE-Edstrom-3-1.jpg" => "Edstrom racking and parts storage fitted inside a MAN TGE van",
+    "2023/09/MAN-TGE-crew-2.jpg" => "Second-row seats with green trim in a MAN TGE crew van",
+    "2023/09/Maintence_3.png" => "Steadplan technician working under the bonnet in the workshop",
+    "2023/09/MicrosoftTeams-image-11.jpg" => "Steadplan MAN truck raised on a lift in the service workshop",
+    "2023/09/MicrosoftTeams-image-7.jpg" => "MAN TGE van and a Dachser lorry being serviced in the Steadplan workshop",
+    "2023/09/SV-7087_p.jpg" => "White MAN TGE van in customer livery at Steadplan",
+    "2023/09/SV-7088_post.jpg" => "MAN TGE vans in customer liveries, including a green Polyflor van",
+    "2023/09/SV-7187_post.jpg" => "MAN TGE van outside the MAN Truck & Bus Steadplan Limited building",
+    "2023/09/SV-7196_p.jpg" => "Dashboard and steering wheel of a MAN TGE van",
+    "2023/09/SV-7397_post.jpg" => "Driver's cab and dashboard of a MAN truck",
+    "2023/09/SVH-vans-4-1.jpg" => "Service van conversion with orange racking, air compressor and hose reel",
+    "2023/09/SVH-vans-5-1.jpg" => "MAN TGE service van conversion with racking and a red air compressor",
+    "2023/09/TGE-Camper-2-1.jpg" => "Kitchen with sink and hob in a MAN TGE camper conversion",
+    "2023/09/TGE-Camper-3-1.jpg" => "Bed and storage inside a MAN TGE camper conversion",
+    "2023/09/TGE-Camper-5-1.jpg" => "Fold-out washbasin in a MAN TGE camper conversion",
+    "2025/02/image001-7.png" => "Dunnybees logo, a Steadplan sponsor",
+);
+$uploads = wp_get_upload_dir();
+$out['alt_set'] = 0; $out['alt_missing'] = array();
+foreach ( $nbm_alts as $rel => $alt ) {
+    $aid = attachment_url_to_postid( trailingslashit( $uploads['baseurl'] ) . $rel );
+    if ( ! $aid ) { $out['alt_missing'][] = $rel; continue; }
+    if ( '' === trim( (string) get_post_meta( $aid, '_wp_attachment_image_alt', true ) ) ) {
+        update_post_meta( $aid, '_wp_attachment_image_alt', $alt );
+        $out['alt_set']++;
+    }
+}
+
 if ( function_exists( 'nbm_purge_page_cache' ) ) { nbm_purge_page_cache(); }
 header( 'Content-Type: application/json' );
 header( 'Cache-Control: no-store' );
