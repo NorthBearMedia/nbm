@@ -69,6 +69,7 @@
                 <a href="<?php echo esc_url( home_url( '/' ) ); ?>leeds">Leeds</a>
                 <a href="<?php echo esc_url( home_url( '/' ) ); ?>rochdale">Rochdale</a>
                 <a href="<?php echo esc_url( home_url( '/' ) ); ?>burnley">Burnley</a>
+                <?php if ( get_page_by_path( 'man-tge-for-sale' ) ) : ?><a href="<?php echo esc_url( home_url( '/man-tge-for-sale/' ) ); ?>">MAN TGE for sale</a><?php endif; ?>
             </div>
         </div>
     </section>

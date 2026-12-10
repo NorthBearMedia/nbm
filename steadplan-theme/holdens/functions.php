@@ -841,6 +841,8 @@ function handle_vehicle_data($data) {
             error_log("Creating new post with title: " . $vehicle_derivative);
             $post_id = wp_insert_post([
                 'post_title' => $vehicle_derivative,
+                // NBM: descriptive address (used-man-tge-...-for-sale-<stock>), see nbm_vehicle_slug_from().
+                'post_name' => function_exists('nbm_vehicle_slug_from') ? nbm_vehicle_slug_from($vehicle_make, $vehicle_model, $vehicle_derivative, $vehicle_ownership_condition, $body_type, $stock_id) : '',
                 'post_type' => 'vehicle',
                 'post_status' => 'publish'
             ]);
@@ -1615,3 +1617,290 @@ add_action( 'save_post', function ( $id, $post ) {
 }, 10, 2 );
 add_action( 'trashed_post', 'nbm_purge_page_cache' );
 add_action( 'deleted_post', 'nbm_purge_page_cache' );
+
+// ═══ NBM 1.3.0: search visibility pack (Dec 2026) ═══════════════════════════
+// Hal's ask on 9 Dec: rank for MAN TGE searches, not just "Steadplan".
+
+/**
+ * AutoTrader photo at a fixed size. Their links carry a {resize} placeholder; left
+ * unfilled, every request 301-redirects to the full-size original (~550 KB). Sized
+ * links return the photo directly (800x600 is ~80 KB).
+ */
+function nbm_at_img( $url, $size = 'w800h600' ) {
+    return str_replace( array( '{resize}', '%7Bresize%7D', '%7bresize%7d' ), $size, (string) $url );
+}
+
+/** All gallery photo links for a van, in order. */
+function nbm_vehicle_photos( $post_id ) {
+    // get_field (not have_rows) so this never disturbs a template's own row loop.
+    $rows = function_exists( 'get_field' ) ? get_field( 'gallery_images', $post_id ) : array();
+    $out  = array();
+    foreach ( is_array( $rows ) ? $rows : array() as $r ) {
+        if ( ! empty( $r['image_link'] ) ) { $out[] = $r['image_link']; }
+    }
+    return $out;
+}
+
+/** "Used MAN TGE 2.0 3180d Biturbo LION XC Auto 4WD ... panel van, white (photo 2 of 12)" */
+function nbm_vehicle_alt( $post_id, $n = 0, $total = 0 ) {
+    $cond   = nbm_f( 'condition', $post_id );
+    $label  = nbm_vehicle_label( $post_id );
+    $body   = strtolower( nbm_f( 'body_type', $post_id ) );
+    $colour = strtolower( nbm_f( 'colour', $post_id ) );
+    $alt    = trim( ( $cond ? ucfirst( strtolower( $cond ) ) . ' ' : '' ) . $label );
+    if ( $body && false === stripos( $alt, $body ) ) { $alt .= ', ' . $body; }
+    if ( $colour ) { $alt .= ', ' . $colour; }
+    if ( $n && $total > 1 ) { $alt .= ' (photo ' . (int) $n . ' of ' . (int) $total . ')'; }
+    return $alt;
+}
+
+/**
+ * Van page address that says what the van is: used-man-tge-3-180-lion-xc-4x4-auto-
+ * panel-van-for-sale-<stock>. The old addresses were the bare derivative, so 13 vans
+ * shared one name and differed only by -2 ... -13.
+ */
+function nbm_vehicle_slug_from( $make, $model, $derivative, $condition, $body, $stock_id ) {
+    $d = ' ' . strtolower( (string) $derivative ) . ' ';
+    foreach ( array_filter( array( strtolower( (string) $make ), strtolower( (string) $model ) ) ) as $w ) {
+        $d = str_replace( ' ' . $w . ' ', ' ', $d );
+    }
+    $d = preg_replace( '/\(s\/s\)|\bs\/s\b|\beuro\s*\d\b|\b\d+dr\b|\bbiturbo\b|\(\d+\s*ps\)|\b\d+\s*ps\b|\bdiesel\b|\bpetrol\b|\bmanual\b|\bfwd\b|\bstandard\b/', ' ', $d );
+    $d = preg_replace( '/^\s*\d\.\d\s+/', ' ', $d );               // leading engine size "2.0"
+    $d = preg_replace( '/\b(\d)(\d{3})d\b/', '$1 $2', $d );          // 3180d -> 3 180
+    $d = preg_replace( '/\b(\d)\.(\d{3})\b/', '$1 $2', $d );         // 4.180 -> 4 180
+    $d = preg_replace( '/\b(4wd|awd|4motion)\b/', '4x4', $d );
+    $d = sanitize_title( trim( preg_replace( '/\s+/', ' ', $d ) ) );
+    if ( strlen( $d ) > 60 ) { $d = substr( $d, 0, strrpos( substr( $d, 0, 60 ), '-' ) ?: 60 ); }
+
+    $parts = array();
+    $c = strtolower( (string) $condition );
+    if ( in_array( $c, array( 'new', 'used' ), true ) ) { $parts[] = $c; }
+    $parts[] = sanitize_title( $make );
+    $parts[] = sanitize_title( $model );
+    if ( $d ) { $parts[] = $d; }
+    $b = sanitize_title( $body );
+    if ( $b && false === strpos( '-' . $d . '-', '-' . $b . '-' ) ) { $parts[] = $b; }
+    $parts[] = 'for-sale';
+    $sid = substr( preg_replace( '/[^a-z0-9]/', '', strtolower( (string) $stock_id ) ), -6 );
+    if ( $sid ) { $parts[] = $sid; }
+    return sanitize_title( implode( '-', array_filter( $parts ) ) );
+}
+
+function nbm_vehicle_slug( $post_id ) {
+    $stock = get_post_meta( $post_id, 'vehicle_id', true );
+    if ( '' === (string) $stock ) { return ''; }
+    return nbm_vehicle_slug_from(
+        get_post_meta( $post_id, 'make', true ), get_post_meta( $post_id, 'model', true ),
+        get_post_field( 'post_title', $post_id ), get_post_meta( $post_id, 'condition', true ),
+        get_post_meta( $post_id, 'body_type', true ), $stock
+    );
+}
+
+/**
+ * One-off: give every live AutoTrader van its new address. WordPress records the
+ * old one (_wp_old_slug) and redirects it. Vans without a stock id (Holdens-era
+ * manual listings such as /vehicle/man-tge-camper/) keep their address.
+ */
+function nbm_vehicle_slugs_migrate() {
+    $done = array( 'renamed' => 0, 'kept' => 0, 'skipped' => 0, 'examples' => array() );
+    $ids  = get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'numberposts' => -1, 'fields' => 'ids' ) );
+    foreach ( $ids as $id ) {
+        $want = nbm_vehicle_slug( $id );
+        if ( '' === $want ) { $done['skipped']++; continue; }
+        $have = get_post_field( 'post_name', $id );
+        if ( $have === $want || 0 === strpos( $have, $want ) ) { $done['kept']++; continue; }
+        $r = wp_update_post( array( 'ID' => $id, 'post_name' => $want ), true );
+        if ( is_wp_error( $r ) ) { $done['skipped']++; continue; }
+        $done['renamed']++;
+        if ( count( $done['examples'] ) < 5 ) { $done['examples'][] = $have . ' -> ' . get_post_field( 'post_name', $id ); }
+    }
+    return $done;
+}
+add_action( 'init', function () {
+    if ( 'yes' === get_option( 'nbm_vehicle_slugs_v1' ) ) { return; }
+    if ( ! add_option( 'nbm_vehicle_slugs_v1_lock', time(), '', 'no' ) ) { return; }
+    $res = nbm_vehicle_slugs_migrate();
+    update_option( 'nbm_vehicle_slugs_v1_result', $res + array( 'at' => current_time( 'mysql' ) ), false );
+    update_option( 'nbm_vehicle_slugs_v1', 'yes', false );
+    delete_option( 'nbm_vehicle_slugs_v1_lock' );
+    nbm_purge_page_cache();
+}, 30 );
+
+/** Branch pages (linked from each Google Business Profile). */
+function nbm_branch_pages() {
+    return array(
+        2651 => array( 'town' => 'Leeds', 'phone' => '0113 279 7901', 'tel' => '+441132797901', 'place' => 'Whitehall Industrial Estate, minutes from the M621' ),
+        2654 => array( 'town' => 'Burnley', 'phone' => '01282 611616', 'tel' => '+441282611616', 'place' => 'Lomeshaye Industrial Estate, Nelson, off junction 13 of the M65' ),
+        2653 => array( 'town' => 'Rochdale', 'phone' => '01706 868668', 'tel' => '+441706868668', 'place' => 'Fishwick Street, Rochdale' ),
+    );
+}
+
+// Titles and descriptions for the pages that carry the most search weight.
+add_filter( 'wpseo_title', function ( $title ) {
+    if ( is_front_page() ) {
+        return 'MAN TGE Vans for Sale in Leeds, Burnley & Rochdale | Steadplan';
+    }
+    if ( is_post_type_archive( 'vehicle' ) ) {
+        return 'MAN Vans for Sale | New & Used MAN TGE Stock | Steadplan';
+    }
+    $b = nbm_branch_pages();
+    if ( is_page() && isset( $b[ get_queried_object_id() ] ) ) {
+        $t = $b[ get_queried_object_id() ]['town'];
+        return 'MAN TGE Van Dealer in ' . $t . ' | New & Used Vans | Steadplan ' . $t;
+    }
+    return $title;
+}, 40 );
+add_filter( 'wpseo_metadesc', function ( $desc ) {
+    if ( is_front_page() ) {
+        return "New and used MAN TGE vans for sale from one of the UK's leading MAN dealers, with branches in Leeds, Burnley and Rochdale. Leasing, conversions and servicing too.";
+    }
+    $b = nbm_branch_pages();
+    if ( is_page() && isset( $b[ get_queried_object_id() ] ) ) {
+        $x = $b[ get_queried_object_id() ];
+        return 'Steadplan ' . $x['town'] . ': new and used MAN TGE vans in stock now, plus leasing, servicing and conversions at ' . $x['place'] . '. Call ' . $x['phone'] . '.';
+    }
+    return $desc;
+}, 40 );
+
+/** Live stock cards, server-rendered so Google sees them. */
+function nbm_stock_cards( $args = array() ) {
+    $q = new WP_Query( array_merge( array(
+        'post_type' => 'vehicle', 'post_status' => 'publish', 'posts_per_page' => 6,
+        'orderby' => 'date', 'order' => 'DESC', 'no_found_rows' => true,
+    ), $args ) );
+    if ( ! $q->have_posts() ) { return ''; }
+    $h = '<div class="nbm-stock-grid">';
+    foreach ( $q->posts as $p ) {
+        $photos = nbm_vehicle_photos( $p->ID );
+        $img    = $photos ? nbm_at_img( $photos[0], 'w480h360' ) : get_template_directory_uri() . '/images/thumb.jpg';
+        $price  = preg_replace( '/[^0-9.]/', '', nbm_f( 'supplied_price', $p->ID ) );
+        $miles  = preg_replace( '/[^0-9]/', '', nbm_f( 'mileage', $p->ID ) );
+        $vat    = nbm_f( 'vat_excluded', $p->ID ) ? ' + VAT' : '';
+        $h .= '<a class="nbm-stock-card" href="' . esc_url( get_permalink( $p ) ) . '">'
+            . '<img src="' . esc_url( $img ) . '" alt="' . esc_attr( nbm_vehicle_alt( $p->ID ) ) . '" width="480" height="360" loading="lazy" decoding="async">'
+            . '<span class="nbm-stock-title">' . esc_html( nbm_vehicle_label( $p->ID ) ) . '</span>'
+            . '<span class="nbm-stock-meta">'
+            . ( '' !== $price ? '&pound;' . esc_html( number_format( (float) $price ) ) . esc_html( $vat ) : '' )
+            . ( '' !== $miles ? ' &middot; ' . esc_html( number_format( (int) $miles ) ) . ' miles' : '' )
+            . '</span></a>';
+    }
+    return $h . '</div>';
+}
+
+function nbm_stock_css() {
+    static $done = false;
+    if ( $done ) { return ''; }
+    $done = true;
+    return '<style>.nbm-stock{padding:60px 0;background:#f4f4f6}.nbm-stock .wrapper{max-width:1240px;margin:0 auto;padding:0 20px}'
+        . '.nbm-stock h2{font-size:clamp(26px,3vw,40px);margin:0 0 8px}.nbm-stock p.lead{margin:0 0 26px;max-width:70ch}'
+        . '.nbm-stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}'
+        . '.nbm-stock-card{display:flex;flex-direction:column;background:#fff;border-radius:10px;overflow:hidden;text-decoration:none;color:#101010;box-shadow:0 1px 3px rgba(0,0,0,.08)}'
+        . '.nbm-stock-card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block}'
+        . '.nbm-stock-title{font-weight:600;padding:12px 14px 4px;line-height:1.3}.nbm-stock-meta{padding:0 14px 14px;color:#555}'
+        . '.nbm-stock .nbm-all{display:inline-block;margin-top:24px;padding:12px 22px;border-radius:30px;background:#6F49F6;color:#fff;text-decoration:none;font-weight:600}</style>';
+}
+
+/** Branch pages: the vans in stock, straight after the opening section. */
+function nbm_branch_stock_section() {
+    $b = nbm_branch_pages();
+    $id = get_queried_object_id();
+    if ( ! is_page() || ! isset( $b[ $id ] ) ) { return; }
+    $cards = nbm_stock_cards( array( 'posts_per_page' => 6 ) );
+    if ( '' === $cards ) { return; }
+    echo nbm_stock_css() . '<section class="nbm-stock"><div class="wrapper">'
+        . '<h2>MAN TGE vans in stock at Steadplan ' . esc_html( $b[ $id ]['town'] ) . '.</h2>'
+        . '<p class="lead">Our latest new and used vans, live from our stock list. Every van can be viewed and serviced at Steadplan ' . esc_html( $b[ $id ]['town'] ) . '. Call <a href="tel:' . esc_attr( $b[ $id ]['tel'] ) . '">' . esc_html( $b[ $id ]['phone'] ) . '</a> to arrange a viewing.</p>'
+        . $cards . '<a class="nbm-all" href="' . esc_url( home_url( '/showroom/' ) ) . '">See all vans for sale</a></div></section>';
+}
+
+// Photos in the sitemap, so Google Images knows about every van photo.
+add_filter( 'wpseo_sitemap_urlimages', function ( $images, $post_id ) {
+    if ( 'vehicle' !== get_post_type( $post_id ) ) { return $images; }
+    $photos = nbm_vehicle_photos( $post_id );
+    foreach ( array_slice( $photos, 0, 10 ) as $i => $u ) {
+        $images[] = array( 'src' => nbm_at_img( $u, 'w800h600' ), 'title' => nbm_vehicle_alt( $post_id, $i + 1, count( $photos ) ), 'alt' => nbm_vehicle_alt( $post_id, $i + 1, count( $photos ) ) );
+    }
+    return $images;
+}, 10, 2 );
+
+// Van photos in the vehicle structured data (the theme has no featured images).
+add_action( 'wp_head', function () {
+    if ( ! is_singular( 'vehicle' ) ) { return; }
+    $id = get_queried_object_id();
+    $photos = array_map( function ( $u ) { return nbm_at_img( $u, 'w800h600' ); }, array_slice( nbm_vehicle_photos( $id ), 0, 6 ) );
+    if ( ! $photos ) { return; }
+    echo '<script type="application/ld+json">' . wp_json_encode( array(
+        '@context' => 'https://schema.org', '@type' => 'Car', '@id' => get_permalink( $id ) . '#vehicle', 'image' => $photos,
+    ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>' . "\n";
+}, 31 );
+
+/**
+ * Enquiry and call counting that works without cookies: every phone tap, email tap
+ * and sent enquiry form is sent to Fathom (cookieless) as an event, to Google
+ * Analytics via the data layer when the visitor has accepted cookies, and to the
+ * Meta Pixel as a Lead.
+ */
+add_action( 'wp_footer', function () {
+    ?>
+<script>
+(function () {
+  function send(name, kind) {
+    try { if (window.fathom && fathom.trackEvent) fathom.trackEvent(name); } catch (e) {}
+    try { (window.dataLayer = window.dataLayer || []).push({ event: 'nbm_lead', lead_type: kind, lead_label: name }); } catch (e) {}
+    try { if (window.gtag) gtag('event', 'generate_lead', { lead_type: kind, lead_label: name }); } catch (e) {}
+    try { if (window.fbq) fbq('track', 'Lead', { content_name: name }); } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="tel:"],a[href^="mailto:"]') : null;
+    if (!a) return;
+    send(a.href.indexOf('tel:') === 0 ? 'Phone tap' : 'Email tap', a.href.indexOf('tel:') === 0 ? 'phone' : 'email');
+  }, true);
+  document.addEventListener('wpcf7mailsent', function () { send('Enquiry form sent', 'form'); }, false);
+})();
+</script>
+    <?php
+}, 99 );
+
+// Server-side count of sent enquiry forms, by day, so the weekly report has a number
+// that ad blockers and cookie refusals cannot hide.
+add_action( 'wpcf7_mail_sent', function ( $form ) {
+    $log = get_option( 'nbm_enquiry_log', array() );
+    if ( ! is_array( $log ) ) { $log = array(); }
+    $day = current_time( 'Y-m-d' );
+    $title = is_object( $form ) && method_exists( $form, 'title' ) ? $form->title() : 'form';
+    if ( ! isset( $log[ $day ] ) ) { $log[ $day ] = array(); }
+    $log[ $day ][ $title ] = ( isset( $log[ $day ][ $title ] ) ? $log[ $day ][ $title ] : 0 ) + 1;
+    $log = array_slice( $log, -400, null, true );
+    update_option( 'nbm_enquiry_log', $log, false );
+} );
+
+// A plain summary for AI assistants (llms.txt), so ChatGPT, Gemini and others can
+// describe Steadplan correctly.
+add_action( 'template_redirect', function () {
+    $path = isset( $_SERVER['REQUEST_URI'] ) ? strtok( (string) $_SERVER['REQUEST_URI'], '?' ) : '';
+    if ( '/llms.txt' !== $path ) { return; }
+    status_header( 200 );
+    header( 'Content-Type: text/plain; charset=utf-8' );
+    header( 'X-Robots-Tag: noindex' );
+    $lines = array(
+        '# Steadplan',
+        '',
+        "> Steadplan is one of the UK's leading MAN TGE van dealers, selling new and used MAN TGE vans and MAN trucks, with van leasing, conversions, servicing and HGV repairs from three branches: Leeds, Burnley (Nelson) and Rochdale.",
+        '',
+        '## Branches',
+        '- Steadplan Leeds: Whitehall Industrial Estate, Ashfield Way, Leeds LS12 5JB. 0113 279 7901. ' . home_url( '/leeds/' ),
+        '- Steadplan Burnley: Lomeshaye Industrial Estate, Kirby Road, Nelson BB9 6RS. 01282 611616. ' . home_url( '/burnley/' ),
+        '- Steadplan Rochdale: The Old Railway Yard, Fishwick Street, Rochdale OL16 5NA. 01706 868668. ' . home_url( '/rochdale/' ),
+        '',
+        '## Key pages',
+        '- Vans for sale (live stock): ' . home_url( '/showroom/' ),
+        '- MAN TGE for sale: ' . home_url( '/man-tge-for-sale/' ),
+        '- Van leasing: ' . home_url( '/leasing/' ),
+        '- Servicing and maintenance: ' . home_url( '/maintenance/' ),
+        '- Conversions: ' . home_url( '/conversions/' ),
+        '- Fleet sales: ' . home_url( '/fleet-sales/' ),
+        '- Contact: ' . home_url( '/contact/' ),
+    );
+    echo implode( "\n", $lines ) . "\n";
+    exit;
+}, 1 );

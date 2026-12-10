@@ -58,12 +58,16 @@ get_header();
                         <div class="singleSlider lightboxWrapper">
                             <?php
                             if (have_rows('gallery_images')) {
+                                // NBM: sized AutoTrader photos (no redirect to the 550 KB original) with real descriptions.
+                                $nbmPhotoTotal = count((array) get_field('gallery_images'));
+                                $nbmPhotoN = 0;
                                 while (have_rows('gallery_images')) {
                                     the_row();
-                                    $galleryImage = get_sub_field('image_link');
+                                    $nbmPhotoN++;
+                                    $galleryImage = nbm_at_img(get_sub_field('image_link'), 'w1024');
                             ?>
                                     <figure>
-                                        <img src="<?php echo $galleryImage; ?>" alt="Steadplan">
+                                        <img src="<?php echo esc_url($galleryImage); ?>" alt="<?php echo esc_attr(nbm_vehicle_alt(get_the_ID(), $nbmPhotoN, $nbmPhotoTotal)); ?>" decoding="async">
                                     </figure>
                                 <?php
                                 }
@@ -84,10 +88,10 @@ get_header();
                             if (have_rows('gallery_images')) {
                                 while (have_rows('gallery_images')) {
                                     the_row();
-                                    $galleryImage = get_sub_field('image_link');
+                                    $galleryImage = nbm_at_img(get_sub_field('image_link'), 'w480h360');
                             ?>
                                     <div>
-                                        <img src="<?php echo $galleryImage; ?>" alt="Steadplan">
+                                        <img src="<?php echo esc_url($galleryImage); ?>" alt="" decoding="async">
                                     </div>
                             <?php
                                 }

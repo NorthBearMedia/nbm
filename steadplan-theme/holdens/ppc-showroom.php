@@ -124,7 +124,7 @@ $orderby = isset($_GET['orderby']) ? $_GET['orderby'] : 'date';
                                             if ($is_first_image) {
                                 ?>
                                                 <figure>
-                                                    <img src="<?php echo $galleryImage; ?>" alt="Steadplan">
+                                                    <img src="<?php echo esc_url(nbm_at_img($galleryImage, 'w480h360')); ?>" alt="<?php echo esc_attr(nbm_vehicle_alt(get_the_ID())); ?>" loading="lazy" decoding="async">
                                                 </figure>
                                 <?php
                                                 $is_first_image = false; // Set to false so that the next images won't be displayed

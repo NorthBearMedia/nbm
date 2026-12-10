@@ -39,8 +39,13 @@
             ?>
         <div class="wrapper">
             <div class="titleWrapper">
+                <?php if ( is_front_page() ) : // NBM: say what Steadplan sells in the main heading (Hal, 9 Dec). ?>
+                <h1 style="opacity:0;transform:translateY(-50px);" class="<?php the_sub_field('center_the_title'); ?> revealTitle"><span class="nbm-kicker" style="display:block;font-size:clamp(14px,1.5vw,19px);letter-spacing:.08em;text-transform:uppercase;color:#e3f74d;margin-bottom:14px;font-weight:600;line-height:1.3">New &amp; used MAN TGE vans for sale</span><?php the_sub_field('main_title'); ?></h1>
+                <h2 style="opacity:0;transform:translateY(-50px);" class="<?php the_sub_field('center_the_title'); ?>">One of the UK's leading MAN TGE dealers: new and used vans, leasing, conversions and servicing from our Leeds, Burnley and Rochdale branches.</h2>
+                <?php else : ?>
                 <h1 style="opacity:0;transform:translateY(-50px);" class="<?php the_sub_field('center_the_title'); ?> revealTitle"><?php the_sub_field('main_title'); ?></h1>
                 <h2 style="opacity:0;transform:translateY(-50px);" class="<?php the_sub_field('center_the_title'); ?>"><?php the_sub_field('sub_title'); ?></h2>
+                <?php endif; ?>
             </div>
             <?php if( have_rows('buttons') ): ?>
                 <div class="buttonsWrap" style="opacity:0;transform:translateY(50px);">
