@@ -1180,9 +1180,17 @@ export async function weeklyRankingsSetup() {
   if (!state.lines) {
     const now = `${todayISO()} ${new Date().toLocaleTimeString('en-GB', { timeZone: config.timezone, hour: '2-digit', minute: '2-digit' })}`;
     const next = now < w.firstRun ? w.firstRun : nextRunAt('weekly');
-    // A Search Console domain property Pulse already reads is kept: it
-    // covers the same site and more.
-    const gscUrl = site.gsc_site_url === `sc-domain:${w.domain}` ? site.gsc_site_url : w.gsc_site_url;
+    // The Search Console property. A domain property already on the site
+    // is kept: it covers the same site and more. Any other is swapped for
+    // the agreed one only once Pulse has read that one, so a property the
+    // dashboard relies on is never traded for one that cannot be read.
+    let gscUrl = w.gsc_site_url, gscKept = false;
+    if (site.gsc_site_url === `sc-domain:${w.domain}`) gscUrl = site.gsc_site_url;
+    else if (site.gsc_site_url && site.gsc_site_url !== w.gsc_site_url) {
+      const reads = await defaultGscReader();
+      if (!(await reads(w.gsc_site_url))) { gscUrl = site.gsc_site_url; gscKept = true; }
+    }
+    const { gscAuth } = await import('./gsc.js');
     const was = (old, value) => (old && old !== value ? ` (it was ${old})` : '');
     const lines = [
       `Report frequency: weekly${was(site.report_frequency, 'weekly')}. The weekly report takes the place of the monthly one for this site.`,
@@ -1191,7 +1199,9 @@ export async function weeklyRankingsSetup() {
       `Key searches: ${w.target_keywords.split(',').length} set.`,
       site.weekly_notes ? '"What we did this week": left as you had it.' : '"What we did this week": set for the first week.',
       `Google Analytics property: ${w.ga4_property_id}${was(site.ga4_property_id, w.ga4_property_id)}.`,
-      `Search Console property: ${gscUrl}${was(site.gsc_site_url, gscUrl)}.`,
+      gscKept
+        ? `Search Console property: left as ${gscUrl}, because Pulse could not read ${w.gsc_site_url}. Pulse reads Search Console as ${gscAuth().subject}: add that address as a user on ${w.gsc_site_url} if the report should be built from it.`
+        : `Search Console property: ${gscUrl}${was(site.gsc_site_url, gscUrl)}.`,
       `Fathom site: ${w.fathom_site_id}${was(site.fathom_site_id, w.fathom_site_id)}.`,
     ];
     db.prepare(`UPDATE sites SET report_frequency = 'weekly', next_report_at = ?, delivery_live = 0, target_keywords = ?, weekly_notes = ?,

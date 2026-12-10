@@ -166,7 +166,7 @@ export function notesOf(site) {
 // days in question.
 async function fathomEnquiries(fathom, siteId, win, today) {
   const names = await fathom.listEvents(siteId);
-  const wanted = ENQUIRY_EVENTS.map(e => names.find(x => x.toLowerCase() === e.toLowerCase())).filter(Boolean);
+  const wanted = ENQUIRY_EVENTS.map(e => names.find(x => x.trim().toLowerCase() === e.toLowerCase())).filter(Boolean);
   if (!wanted.length) return null;
   const series = await Promise.all(wanted.map(name => fathom.eventDaily(siteId, name, addDays(win.prev.start, -400), today)));
   const all = series.flat();
@@ -251,24 +251,26 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
     }
   } else warnings.push('No Google Analytics property is set for this site, so "Search visits in Analytics" is left out.');
 
-  // Enquiries.
-  let fathomFirst = null;
+  // Enquiries. Fathom's events are the count whenever they have anything
+  // for these days. Analytics key events stand in only when Fathom has
+  // nothing: its counting had not begun by then, or it counted none in
+  // these days while Analytics did.
+  let fathomFrom = null, fathomQuiet = false;
   if (getFathomToken() && site.fathom_site_id) {
     try {
       const f = await fathomEnquiries(fathom, site.fathom_site_id, win, today);
-      if (f) {
-        fathomFirst = f.first;
-        if (f.first <= win.dataEnd) {
-          const fairCompare = f.first <= win.prev.start;
-          data.enquiries = { source: 'fathom', count: f.count, prevCount: fairCompare ? f.prevCount : null, began: fairCompare ? null : f.first, parts: f.parts };
-        }
+      if (f && f.first > win.dataEnd) fathomFrom = f.first;
+      else if (f && f.count === 0 && keyEvents?.cur > 0) fathomQuiet = true;
+      else if (f) {
+        const fairCompare = f.first <= win.prev.start;
+        data.enquiries = { source: 'fathom', count: f.count, prevCount: fairCompare ? f.prevCount : null, began: fairCompare ? null : f.first, parts: f.parts };
       }
     } catch (err) {
       warnings.push(`Pulse could not read enquiry events from Fathom site ${site.fathom_site_id} (${short(err)}). The Fathom API key in Pulse has to belong to the Fathom account that owns that site: Fathom, Settings, API.`);
     }
   }
   if (!data.enquiries && keyEvents) {
-    data.enquiries = { source: 'ga4', count: keyEvents.cur, prevCount: keyEvents.prev, began: null, parts: [], fathomFrom: fathomFirst };
+    data.enquiries = { source: 'ga4', count: keyEvents.cur, prevCount: keyEvents.prev, began: null, parts: [], fathomFrom, fathomQuiet };
   }
   return data;
 }
@@ -391,7 +393,9 @@ export function weeklyCheck(data, { staleNotes = false } = {}) {
   notes.push(...data.warnings);
   const e = data.enquiries;
   if (!e) notes.push('No enquiry count is available yet (no enquiry events in Fathom and no key events in Google Analytics), so that figure is left out.');
-  else if (e.source === 'ga4') notes.push(e.fathomFrom ? `Enquiries come from Google Analytics key events this time: Fathom's enquiry events only began on ${e.fathomFrom}, after these days.` : 'Enquiries come from Google Analytics key events: Fathom has no enquiry events for this site yet.');
+  else if (e.source === 'ga4') notes.push(e.fathomFrom ? `Enquiries come from Google Analytics key events this time: Fathom's enquiry events only began on ${e.fathomFrom}, after these days.`
+    : e.fathomQuiet ? 'Fathom counted no enquiry events in these days, so the enquiries figure comes from Google Analytics key events instead. If none at all looks wrong, check that the forms and the phone and email links on the site still record.'
+    : 'Enquiries come from Google Analytics key events: Fathom has no enquiry events for this site yet.');
   else if (e.began) notes.push(`Fathom enquiry events began on ${e.began}, and the report says so.`);
   if (!data.notes.length) notes.push('There are no "What we did this week" notes for this site, so that box is left out. Add them in the site settings.');
   if (story.total && !story.showing) notes.push('None of the key searches showed in Google at all this week.');
