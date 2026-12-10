@@ -3,7 +3,11 @@
  * Tom theme functions and definitions
  * */
 
-$themeVersion = "2.8.4";
+// NBM 1.3.6: stylesheet URLs carry the theme version from style.css (bumped on every
+// deploy), so browsers fetch changed CSS at once. It was fixed at "2.8.4", and CSS is
+// cached for 7 days, so returning visitors could keep old styles after an update.
+$themeVersion = wp_get_theme( get_template() )->get( 'Version' );
+if ( ! $themeVersion ) { $themeVersion = '2.8.4'; }
 
 // NBM: wheelbase_type archives are empty and 404, yet Yoast was listing them in the
 // sitemap (source of the Search Console 404 alerts). Keep the taxonomy out of the sitemap.
