@@ -1214,11 +1214,14 @@ function nbm_f($key, $post_id = null) {
 
 /** "MAN TGE 2.0 3140d LION XC ..." — make and model first, as buyers search. */
 function nbm_vehicle_label($post_id) {
-    $bits = array_filter(array(
-        nbm_f('make', $post_id),
-        nbm_f('model', $post_id),
-        get_the_title($post_id),
-    ));
+    $make  = trim((string) nbm_f('make', $post_id));
+    $model = trim((string) nbm_f('model', $post_id));
+    $title = trim((string) get_the_title($post_id));
+    // AutoTrader sometimes repeats the make and model in the derivative ("MAN TGE Camper"
+    // with model "TGE Camper"), which doubled up in headings. Drop the repeat.
+    if ($make !== '' && 0 === stripos($title . ' ', $make . ' ')) { $title = trim(substr($title, strlen($make))); }
+    if ($model !== '' && 0 === stripos($title . ' ', $model . ' ')) { $title = trim(substr($title, strlen($model))); }
+    $bits = array_filter(array($make, $model, $title));
     return trim(preg_replace('/\s+/', ' ', implode(' ', $bits)));
 }
 
@@ -1990,8 +1993,8 @@ function nbm_vehicle_short_label( $post_id ) {
     $make  = nbm_f( 'make', $post_id );
     $model = nbm_f( 'model', $post_id );
     // Some titles repeat the make and model ("MAN TGE Camper"); drop both before adding them back.
-    if ( $make ) { $d = preg_replace( '/^' . preg_quote( $make, '/' ) . '\s+/i', '', $d ); }
-    if ( $model ) { $d = preg_replace( '/^' . preg_quote( $model, '/' ) . '\s+/i', '', $d ); }
+    if ( $make ) { $d = trim( preg_replace( '/^' . preg_quote( $make, '/' ) . '(\s+|$)/i', '', $d ) ); }
+    if ( $model ) { $d = trim( preg_replace( '/^' . preg_quote( $model, '/' ) . '(\s+|$)/i', '', $d ) ); }
     $body = nbm_f( 'body_type', $post_id );
     $out  = trim( nbm_f( 'make', $post_id ) . ' ' . nbm_f( 'model', $post_id ) . ' ' . $d );
     if ( $body && false === stripos( $out, $body ) ) { $out .= ' ' . $body; }
@@ -2068,3 +2071,12 @@ function nbm_hero_video_loader() {
         . 'var p=v.play();if(p&&p.catch){p.catch(function(){});}}}'
         . 'go();if(q.addEventListener){q.addEventListener("change",go);}else if(q.addListener){q.addListener(go);}})();</script>';
 }
+
+// Blog posts: the post title is the page's H1, so headings typed as H1 inside a post
+// body become H2 (one post had a second H1 on its call to action).
+add_filter( 'the_content', function ( $content ) {
+    if ( is_singular( 'post' ) && in_the_loop() && is_main_query() ) {
+        $content = preg_replace( '#<h1(\s[^>]*)?>(.*?)</h1>#is', '<h2$1>$2</h2>', $content );
+    }
+    return $content;
+}, 20 );

@@ -49,7 +49,7 @@ get_header();
                     </svg> Back to Showroom</a>
 
                 <div class="titleWrapper">
-                    <h1><?php the_field('make'); ?> <?php the_field('model'); ?> <?php the_title(); ?></h1>
+                    <h1><?php echo esc_html( nbm_vehicle_label( get_the_ID() ) ); ?></h1>
                 </div>
                 <div class="carGallery">
                     <div class="wrapper">

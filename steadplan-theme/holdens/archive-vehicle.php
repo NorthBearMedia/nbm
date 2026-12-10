@@ -108,7 +108,7 @@ add_action('pre_get_posts', 'modify_main_query_for_sorting');
                                 ?>
                             </div>
                             <div class="text">
-                                <h2><?php the_field('make'); ?> <?php the_field('model'); ?> <?php the_title(); ?></h2>
+                                <h2><?php echo esc_html( nbm_vehicle_label( get_the_ID() ) ); ?></h2>
                                 <h3><?php $mileage = get_field('mileage');
                                         // Format the price with commas as thousand separators
                                         $mileage = number_format($mileage, 0, '', ',');
