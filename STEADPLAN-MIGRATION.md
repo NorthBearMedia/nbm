@@ -1136,3 +1136,26 @@ they can decide on ICO reporting.
   /home/u275789987/domains/steadplan.co.uk/nbm-private-files/2026-11-25/. All now
   404. readme.html and license.txt come back with core updates.
 - Still open: .htaccess Holdens SetEnv secrets (needs WP login to confirm options).
+
+## 10 Dec — Domain stays put; Sam's Mailchimp is ours to finish
+
+- Norton's decision: leave steadplan.co.uk where it is (registration with Creative
+  World, DNS zone in the Holdens Namecheap hosting cPanel, codes to Hal's phone).
+  No transfer to Hostinger. Don't re-propose it.
+- For reference, .uk transfers into our Hostinger account use IPS tag AXIDOMAINS,
+  confirmed by Hostinger's own emails: rmbgarage.co.uk (Freeola, 17 Feb, 43 min;
+  John Clarke at Foxxweb changed the tag), evccitysprint.co.uk (GoDaddy, 17-18 Feb,
+  overnight), iwpg.co.uk (123-reg, 4 Mar, 17 min). Open the transfer first, then
+  the holder changes the tag.
+- Sam (9 Dec) has a new Mailchimp account and an Entri share link to connect the
+  domain (beta.goentri.com is blocked from the sandbox). Replied 10 Dec (Gmail msg
+  1a260975fbc1560e): leave it with us, we'll sort a code with Hal.
+- To do when Norton is logged in (Namecheap → Hosting List → cPanel → Zone Editor):
+  check k2._domainkey / k3._domainkey CNAMEs (dkim2/dkim3.mcsv.net, present at
+  go-live) are still there; add TXT `_dmarc` = `v=DMARC1; p=none;` (monitor only,
+  can't block their Microsoft 365 mail); add anything else Sam's Entri link lists
+  (Norton opens it in his browser). Then tell Sam to finish in Mailchimp.
+- The sandbox can't read these records: its resolver only answers some A lookups,
+  DoH hosts are blocked, and Composio's DNS tools all need a paid connection.
+- Hal's email (Ads options + asks) is still unsent, waiting on the management fee.
+  Its first ask now asks Hal for a time to get the code.
