@@ -1639,7 +1639,9 @@ add_action( 'deleted_post', 'nbm_purge_page_cache' );
  * unfilled, every request 301-redirects to the full-size original (~550 KB). Sized
  * links return the photo directly (800x600 is ~80 KB).
  */
-function nbm_at_img( $url, $size = 'w800h600' ) {
+// 1.3.11: width-only sizes (w600, w800, w1024) keep each photo's own shape. Box sizes
+// such as w480h360 pad wide (16:9) photos with white bars to fit 4:3.
+function nbm_at_img( $url, $size = 'w800' ) {
     return str_replace( array( '{resize}', '%7Bresize%7D', '%7bresize%7d' ), $size, (string) $url );
 }
 
@@ -1800,7 +1802,7 @@ function nbm_price_plus_vat( $id ) {
 /** One stock card, styled like the showroom: photo, name, condition and miles, price. */
 function nbm_stock_card( $id ) {
     $photos = nbm_vehicle_photos( $id );
-    $img    = $photos ? nbm_at_img( $photos[0], 'w480h360' ) : get_template_directory_uri() . '/images/thumb.jpg';
+    $img    = $photos ? nbm_at_img( $photos[0], 'w600' ) : get_template_directory_uri() . '/images/thumb.jpg';
     $price  = preg_replace( '/[^0-9.]/', '', nbm_f( 'supplied_price', $id ) );
     $miles  = preg_replace( '/[^0-9]/', '', nbm_f( 'mileage', $id ) );
     $vat    = nbm_price_plus_vat( $id ) ? ' + VAT' : '';
@@ -1868,7 +1870,7 @@ add_filter( 'wpseo_sitemap_urlimages', function ( $images, $post_id ) {
     if ( 'vehicle' !== get_post_type( $post_id ) ) { return $images; }
     $photos = nbm_vehicle_photos( $post_id );
     foreach ( array_slice( $photos, 0, 10 ) as $i => $u ) {
-        $images[] = array( 'src' => nbm_at_img( $u, 'w800h600' ), 'title' => nbm_vehicle_alt( $post_id, $i + 1, count( $photos ) ), 'alt' => nbm_vehicle_alt( $post_id, $i + 1, count( $photos ) ) );
+        $images[] = array( 'src' => nbm_at_img( $u, 'w800' ), 'title' => nbm_vehicle_alt( $post_id, $i + 1, count( $photos ) ), 'alt' => nbm_vehicle_alt( $post_id, $i + 1, count( $photos ) ) );
     }
     return $images;
 }, 10, 2 );
@@ -1877,7 +1879,7 @@ add_filter( 'wpseo_sitemap_urlimages', function ( $images, $post_id ) {
 add_action( 'wp_head', function () {
     if ( ! is_singular( 'vehicle' ) ) { return; }
     $id = get_queried_object_id();
-    $photos = array_map( function ( $u ) { return nbm_at_img( $u, 'w800h600' ); }, array_slice( nbm_vehicle_photos( $id ), 0, 6 ) );
+    $photos = array_map( function ( $u ) { return nbm_at_img( $u, 'w800' ); }, array_slice( nbm_vehicle_photos( $id ), 0, 6 ) );
     if ( ! $photos ) { return; }
     echo '<script type="application/ld+json">' . wp_json_encode( array(
         '@context' => 'https://schema.org', '@type' => 'Car', '@id' => get_permalink( $id ) . '#vehicle', 'image' => $photos,

@@ -39,7 +39,7 @@ foreach ( $nbm_types as $i => $t ) {
     $q      = new WP_Query( $args );
     $photos = $q->posts ? nbm_vehicle_photos( $q->posts[0] ) : array();
     $nbm_types[ $i ]['count'] = (int) $q->found_posts;
-    $nbm_types[ $i ]['img']   = $photos ? nbm_at_img( $photos[0], 'w480h360' ) : '';
+    $nbm_types[ $i ]['img']   = $photos ? nbm_at_img( $photos[0], 'w600' ) : '';
     $nbm_types[ $i ]['alt']   = $q->posts ? nbm_vehicle_alt( $q->posts[0] ) : '';
 }
 

@@ -88,7 +88,7 @@ get_header();
                             if (have_rows('gallery_images')) {
                                 while (have_rows('gallery_images')) {
                                     the_row();
-                                    $galleryImage = nbm_at_img(get_sub_field('image_link'), 'w480h360');
+                                    $galleryImage = nbm_at_img(get_sub_field('image_link'), 'w600');
                             ?>
                                     <div>
                                         <img src="<?php echo esc_url($galleryImage); ?>" alt="" decoding="async">
