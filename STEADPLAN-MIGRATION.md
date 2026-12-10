@@ -564,8 +564,8 @@ route). Deployed but only ever run in dry mode.
 
 ## Post-go-live actions completed
 
-- WordPress admin email moved off **peternicholson26@gmail.com** (Pete's
-  personal Gmail) → info@northbearmedia.co.uk.
+- WordPress admin email moved off Pete's personal
+  Gmail → info@northbearmedia.co.uk.
 - One-off plugins removed: `steadplan-media-restore`, `nbm-footer-patch`.
   (`steadplan-url-fix` pending removal once verification finishes.)
 - Footer credit reworded "Built & Maintained By" → **"Maintained By"**
@@ -574,7 +574,7 @@ route). Deployed but only ever run in dry mode.
 ## Still outstanding
 
 1. Change the Namecheap account password — it was emailed in plaintext
-   across several inboxes (`Vans2022!`). Also revoke the WP application
+   across several inboxes (value removed from these notes). Also revoke the WP application
    password pasted in chat and move it to env vars.
 2. ACF Pro licence + Wordfence re-register/alert email.
 3. Search Console: submit sitemap on the live domain, clear the 18 Jul 4xx
@@ -1163,8 +1163,7 @@ they can decide on ICO reporting.
 ## 10 Dec (later) — Meeting summary sent to Hal: what we've promised
 
 Sent to Hal only (Gmail msg 1a260ca875cce45b, "Steadplan: yesterday's meeting and
-the plan from here"). Payment is not mentioned: Keith is raising the overdue
-invoices with Hal himself. Commitments in it:
+the plan from here"). Commitments in it:
 - Ads options "in the next couple of days" (needs Norton's management fee; also ask
   for Google Ads / Meta account access and GTM ownership in that email).
 - Weekly report every Wednesday morning to Hal, Sam, Vicky and Keith (Pulse prompt
