@@ -4645,3 +4645,10 @@
 .allAccordions .accordionWrapper .panel .content a {
   color: #ED4233;
 }
+
+/* NBM 1.3.7: the homepage headline animation (SplitType) turns nested elements into
+   inline-blocks, which put the "New & used MAN TGE vans for sale" line beside
+   "Driving you further." instead of above it. Keep it on its own line. */
+.revealTitle .nbm-kicker {
+  display: block !important;
+}
