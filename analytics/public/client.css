@@ -210,6 +210,7 @@ h1, h2, h3, p { margin: 0; }
 .scale .n.end { transform: translateX(-100%); }
 .rung { padding: 13px 0; border-bottom: 1px solid var(--rule); }
 .rung-kw { font-weight: 600; font-size: 15.5px; overflow-wrap: anywhere; }
+.rung-kw small { display: block; margin-top: 2px; font-weight: 400; font-size: 11.5px; color: var(--mut); }
 .track { position: relative; height: 28px; }
 .track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--rule); }
 .track .zone { position: absolute; left: 0; width: 50%; top: 0; bottom: 0; background: rgba(77, 184, 140, .2); }

@@ -23,8 +23,30 @@ const MAX_KEYWORDS = 15;
 export const ENQUIRY_EVENTS = ['Enquiry form sent', 'Phone tap', 'Email tap'];
 
 // ---------- which sites, which week ----------
+// A key search is a family by default: it takes in every search that
+// contains its words. Written in [square brackets] (or in double quotes)
+// it is that one search and nothing else: [man tge] is the bare search
+// "man tge", not "man tge for sale" and the rest. That matters when the
+// question is "do we show for the bare search at all?", which an average
+// across the family hides.
+const tidy = s => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+export function parseKeySearch(text) {
+  const raw = tidy(text);
+  const m = raw.match(/^\[(.*)\]$/) || raw.match(/^["\u201c](.*)["\u201d]$/);
+  const keyword = tidy(m ? m[1] : raw);
+  return keyword ? { keyword, exact: Boolean(m) } : null;
+}
+export function keySearchesOf(site, max = MAX_KEYWORDS) {
+  const seen = new Set(), out = [];
+  for (const part of String(site?.target_keywords || '').split(/[,;\n]/)) {
+    const k = parseKeySearch(part);
+    const id = k && `${k.exact ? '=' : ''}${k.keyword}`;
+    if (k && !seen.has(id)) { seen.add(id); out.push(k); }
+  }
+  return out.slice(0, max);
+}
 export function keywordsOf(site) {
-  return [...new Set(String(site?.target_keywords || '').split(/[,;\n]/).map(k => k.trim().toLowerCase()).filter(Boolean))].slice(0, MAX_KEYWORDS);
+  return keySearchesOf(site).map(k => k.keyword);
 }
 // Weekly, with key searches, and with the Search Console property the
 // whole page is built from. A weekly site missing any of the three keeps
@@ -78,6 +100,13 @@ export function phraseMatches(query, phrase) {
   const need = words(phrase).filter(w => !FILLER.has(w));
   return need.length > 0 && need.every(w => have.has(w));
 }
+// Does this search belong to this key search? An exact one takes only the
+// search itself; a plain name stands for a family.
+const asKeySearch = k => (typeof k === 'string' ? { keyword: k, exact: false } : k);
+export function matchesKeySearch(query, key) {
+  const k = asKeySearch(key);
+  return k.exact ? tidy(query) === k.keyword : phraseMatches(query, k.keyword);
+}
 
 function editDistance(a, b) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -130,14 +159,14 @@ function rollup(rows) {
 // of the other key searches, so "steadplan man tge" cannot flatter
 // "man tge".
 export function scoreKeywords({ keywords, isBrand, cur, prev, curPages = [] }) {
-  const pick = (rows, kw) => rows.filter(r => phraseMatches(r.query, kw) && (isBrand(kw) || !isBrand(r.query)));
-  return keywords.map(keyword => {
-    const a = rollup(pick(cur, keyword)), b = rollup(pick(prev, keyword));
+  const pick = (rows, k) => rows.filter(r => matchesKeySearch(r.query, k) && (k.exact || isBrand(k.keyword) || !isBrand(r.query)));
+  return keywords.map(asKeySearch).map(k => {
+    const a = rollup(pick(cur, k)), b = rollup(pick(prev, k));
     const shown = new Map();
-    for (const r of pick(curPages, keyword)) shown.set(r.page, (shown.get(r.page) || 0) + (r.impressions || 0));
+    for (const r of pick(curPages, k)) shown.set(r.page, (shown.get(r.page) || 0) + (r.impressions || 0));
     const page = [...shown].sort((x, y) => y[1] - x[1])[0]?.[0] || null;
     return {
-      keyword,
+      keyword: k.keyword, exact: k.exact,
       position: a.position, prevPosition: b.position,
       // Places gained: positive means it moved up the page.
       movement: a.position != null && b.position != null ? b.position - a.position : null,
@@ -152,7 +181,7 @@ export function scoreKeywords({ keywords, isBrand, cur, prev, curPages = [] }) {
 // in that row above, and would show here with a different position.
 export function findMovers(cur, prev, isBrand, keywords = []) {
   const before = new Map(prev.map(r => [r.query, r]));
-  const isKey = query => keywords.some(k => phraseMatches(query, k));
+  const isKey = query => keywords.some(k => matchesKeySearch(query, k));
   const moved = cur
     .filter(r => !isBrand(r.query) && !isKey(r.query) && r.impressions >= 10 && (before.get(r.query)?.impressions || 0) >= 10)
     .map(r => ({ query: r.query, position: r.position, prevPosition: before.get(r.query).position, movement: before.get(r.query).position - r.position, impressions: r.impressions }));
@@ -208,7 +237,7 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
   const today = opts.today || todayISO();
   const gsc = opts.sources?.gsc || gscApi, ga4 = opts.sources?.ga4 || ga4Api, fathom = opts.sources?.fathom || fathomApi;
   const win = weekWindow(start, end, today);
-  const keywords = keywordsOf(site);
+  const keywords = keySearchesOf(site);
   const isBrand = brandMatcher(site);
   const warnings = [];
   const owner = gscApi.gscAuth().subject;

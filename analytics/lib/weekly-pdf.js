@@ -88,7 +88,17 @@ function rankTable(doc, y, data, d) {
   hRule(doc, M, y, CW, C.ink, 1.1);
   const ty = (d.row - 9) / 2 - 1.2;
   for (const k of data.keywords) {
-    line(doc, k.keyword, cSearch.x, y + ty, { font: 'semi', size: 9, color: th.fg, width: cSearch.w - 8 });
+    if (k.exact) {
+      // An exact search carries a small mark after its name, so it is not
+      // read as a family like the rows around it.
+      const EXW = 30, room = cSearch.w - 8 - EXW - 5;
+      doc.font('semi').fontSize(9);
+      const tw = Math.min(doc.widthOfString(clean(k.keyword)), room);
+      line(doc, k.keyword, cSearch.x, y + ty, { font: 'semi', size: 9, color: th.fg, width: room });
+      const bx = cSearch.x + tw + 5, by = y + (d.row - 10.5) / 2;
+      doc.rect(bx + 0.4, by + 0.4, EXW - 0.8, 9.7).lineWidth(0.8).stroke(C.ink);
+      label(doc, 'Exact', bx, by + (10.5 - 5.5 * MONO_H) / 2 - 5.5 * MONO_OFF, { font: 'monoM', size: 5.5, color: C.ink, width: EXW, align: 'center', spacing: 0.3 });
+    } else line(doc, k.keyword, cSearch.x, y + ty, { font: 'semi', size: 9, color: th.fg, width: cSearch.w - 8 });
     if (k.position == null) {
       // Both wordings are measured to fit the two columns they span.
       const text = k.prevPosition == null ? "Not in Google's results yet" : `Not showing this week (was ${k.prevPosition.toFixed(1)})`;
@@ -169,7 +179,8 @@ function notesBlock(doc, x, y, w, data, d, bottom) {
 }
 
 function smallPrint(data) {
-  return ['Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.', enquiryNote(data)].filter(Boolean).join(' ');
+  const exact = data.keywords.some(k => k.exact) ? ' A row marked EXACT is that one search on its own.' : '';
+  return [`Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.${exact}`, enquiryNote(data)].filter(Boolean).join(' ');
 }
 
 function build(data, d) {

@@ -1,13 +1,13 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import { createHmac, timingSafeEqual, randomBytes } from 'crypto';
+import { createHmac, createHash, timingSafeEqual, randomBytes } from 'crypto';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { existsSync } from 'fs';
 
 import { config } from './config.js';
 import db, { newDashboardToken, setSetting, getSetting, freshDatabase } from './database.js';
-import { setupStatus, saveSettings, saveGoogleServiceAccount, getAppUrl, getEmailBcc, getSmtp } from './lib/runtime-config.js';
+import { setupStatus, saveSettings, saveGoogleServiceAccount, getAppUrl, getEmailBcc, getSmtp, getEmailFrom, getOwnerEmail } from './lib/runtime-config.js';
 import { startScheduler, syncAllClarity } from './lib/scheduler.js';
 import { runReport, previewReportPdf, reportForSendLink, releaseBySendLink } from './lib/reporter.js';
 import { gatherReportData } from './lib/report-data.js';
@@ -15,7 +15,7 @@ import { nextRunAt, addDays, todayISO } from './lib/dates.js';
 import * as ga4 from './lib/ga4.js';
 import * as gsc from './lib/gsc.js';
 import * as clarity from './lib/clarity.js';
-import { testSmtp, sendTestEmail } from './lib/email.js';
+import { testSmtp, sendTestEmail, mailer } from './lib/email.js';
 import { discoverAll, clearDiscoveryCache, normalizeHost } from './lib/discovery.js';
 import { autoConnectSite } from './lib/autoconnect.js';
 import { seedFirstCustomer } from './lib/seed.js';
@@ -202,7 +202,9 @@ app.post('/api/login', async (req, res) => {
 app.post('/api/logout', (req, res) => {
   // Only a valid session may rotate the epoch, so a stranger cannot log
   // the owner out; the rotation signs out every browser at once.
-  if (isValidSession(req.cookies?.pulse_session)) setSetting('session_epoch', randomBytes(16).toString('hex'));
+  // The same rotation ends an assistant's hour, and any one-time code
+  // still waiting to be used is cancelled with it.
+  if (isValidSession(req.cookies?.pulse_session)) { setSetting('session_epoch', randomBytes(16).toString('hex')); assistantCodes.clear(); }
   res.clearCookie('pulse_session');
   res.json({ ok: true });
 });
@@ -421,6 +423,206 @@ app.delete('/api/sites/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM sites WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });
+
+// ─── A narrow way in for the owner's AI assistant ─────────────────
+// The assistant has no console password and should not have one. When it
+// has a change to make on the owner's instruction (who gets a site's
+// report, its key searches, this week's notes) it asks Pulse for a
+// one-time code. The code is emailed to the owner, so holding the owner's
+// mailbox is the authority, exactly as it is for the Send button in a
+// report email. A code buys one hour in which those three settings of a
+// site can be read and changed and nothing else can: no report can be
+// sent through it, no site switched to Live, and no console page, key or
+// dashboard link read.
+//
+// The owner is told of every change BEFORE it is made. The email goes
+// first, and the setting is written only once that email has been
+// accepted, so a change can never sit in place unannounced. Changes are
+// taken one at a time for the same reason.
+const ASSISTANT_FIELDS = ['contact_emails', 'target_keywords', 'weekly_notes'];
+const ASSISTANT_LABEL = { contact_emails: 'Report emails', target_keywords: 'Key searches', weekly_notes: '"What we did this week" notes' };
+const ASSISTANT_CODE_MS = 15 * 60_000, ASSISTANT_HOUR_MS = 60 * 60_000;
+const assistantCodes = new Map();     // sha256 of a code that is waiting, and when it runs out
+const assistantAsks = new Map();      // how often a code has been asked for
+const assistantTries = new Map();     // how often an address has offered a code
+const assistantChanges = new Map();   // how many changes have been made
+const sha256 = v => createHash('sha256').update(v).digest('hex');
+// Anything that is not plain text counts as nothing. A request body can
+// carry objects built to break String().
+const plain = v => (typeof v === 'string' ? v : '');
+// These go to the owner only, like an alert, but each one must arrive, so
+// they do not pass through the once-a-day alert log.
+const tellOwner = (subject, text) => mailer().sendMail({ from: getEmailFrom(), to: getOwnerEmail(), subject, text });
+
+// Signed like the console session, but over a different text, so neither
+// can stand in for the other. Logging out of the console rotates the
+// epoch, which ends an assistant's hour as well.
+function assistantSignature(expiresMs) {
+  return createHmac('sha256', SECRET).update(`assistant.${expiresMs}.${sessionEpoch()}`).digest('hex');
+}
+function requireAssistant(req, res, next) {
+  const [kind, expires, sig] = String(req.get('authorization') || '').replace(/^Bearer\s+/i, '').split('.');
+  const exp = Number(expires);
+  let good = Boolean(config.adminPassword) && kind === 'a' && Boolean(sig) && Number.isFinite(exp) && exp > Date.now() && exp <= Date.now() + ASSISTANT_HOUR_MS;
+  if (good) {
+    try { good = timingSafeEqual(Buffer.from(sig), Buffer.from(assistantSignature(expires))); } catch { good = false; }
+  }
+  if (!good) return res.status(401).json({ error: 'A one-time code is needed first. Ask for one with POST /api/assistant/code.' });
+  next();
+}
+
+// Ask for a code. Anyone can reach this, so it is slow to abuse: four an
+// hour and ten a day at most, whoever asks, and each one is only an email
+// to the owner that says what it is and that it can be ignored. Room is
+// kept for more waiting codes than an hour can ask for, so a stranger's
+// asks cannot push the assistant's own code out before it is used.
+app.post('/api/assistant/code', async (req, res) => {
+  if (!config.adminPassword) return res.status(500).json({ error: 'ADMIN_PASSWORD is not set on the server' });
+  if (overLimit(assistantAsks, 'hour', 4, 3600_000) || overLimit(assistantAsks, 'day', 10, 24 * 3600_000)) {
+    return res.status(429).json({ error: 'Too many codes have been asked for. Try again later.' });
+  }
+  const now = Date.now();
+  for (const [hash, until] of assistantCodes) if (until < now) assistantCodes.delete(hash);
+  while (assistantCodes.size >= 8) assistantCodes.delete(assistantCodes.keys().next().value);
+  const code = randomBytes(24).toString('base64url');
+  try {
+    await tellOwner('PULSE: a one-time code for your assistant', [
+      'Something asked Pulse for a one-time code. If that was your AI assistant, working on something you asked for, it picks this up from your inbox by itself. There is nothing for you to do.', '',
+      `Code: ${code}`, '',
+      'What the code allows, for one hour: reading and changing a site\'s report emails, its key searches and its weekly notes. Nothing else. It cannot send a report, switch a site to Live or open the console. You are emailed about every change before it is made.', '',
+      'The code works once and runs out in 15 minutes. If you were not expecting this, ignore it: nothing has changed. Logging out of the Pulse console cancels any code that is waiting and ends any hour already bought.',
+    ].join('\n'));
+  } catch (err) {
+    console.error('[assistant] could not email a code:', err.message);
+    return res.status(503).json({ error: 'Pulse could not email the code, so none was made.' });
+  }
+  assistantCodes.set(sha256(code), now + ASSISTANT_CODE_MS);
+  res.json({ ok: true, sent: 'to the owner by email', minutes: ASSISTANT_CODE_MS / 60_000 });
+});
+
+// Swap a code for an hour. A code works once, right or wrong after that.
+app.post('/api/assistant/session', async (req, res) => {
+  const ip = req.ip || 'unknown';
+  if (overLimit(assistantTries, ip, 10, LOGIN_WINDOW_MS)) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
+  const hash = sha256(plain(req.body?.code));
+  const until = assistantCodes.get(hash);
+  assistantCodes.delete(hash);
+  if (!config.adminPassword || !until || until < Date.now()) {
+    await new Promise(r => setTimeout(r, 750));
+    return res.status(401).json({ error: 'That code is not valid, or it has run out or been used.' });
+  }
+  const expires = Date.now() + ASSISTANT_HOUR_MS;
+  res.json({ token: `a.${expires}.${assistantSignature(expires)}`, expires: new Date(expires).toISOString(), may_change: ASSISTANT_FIELDS });
+});
+
+function assistantSite(domain) {
+  const d = plain(domain).toLowerCase().trim().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+  return d ? db.prepare("SELECT * FROM sites WHERE lower(replace(domain,'www.','')) = ? ORDER BY active DESC, id LIMIT 1").get(d) : null;
+}
+// What the assistant is shown of a site: the three settings it may change
+// and enough beside them to see where the site stands. No tokens, no ids.
+const assistantView = s => ({
+  client_name: s.client_name, domain: s.domain, report_frequency: s.report_frequency, next_report_at: s.next_report_at,
+  delivery: s.delivery_live === 1 ? 'live' : 'preview',
+  contact_emails: s.contact_emails || '', target_keywords: s.target_keywords || '', weekly_notes: s.weekly_notes || '',
+});
+
+app.get('/api/assistant/site', requireAssistant, (req, res) => {
+  const site = assistantSite(req.query.domain);
+  if (!site) return res.status(404).json({ error: 'No site with that domain' });
+  res.json(assistantView(site));
+});
+
+// The email the owner gets about a change. Every old and new value is
+// indented, one item to a line, so nothing typed into a setting can pass
+// for a line of Pulse's own.
+function assistantChangeEmail(site, changed, data) {
+  const items = (f, v) => {
+    const parts = String(v ?? '').split(f === 'weekly_notes' ? '\n' : ',').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const shown = parts.slice(0, 30).map(x => `    ${x.slice(0, 300)}`);
+    if (!parts.length) shown.push('    (nothing)');
+    if (parts.length > 30) shown.push(`    (and ${parts.length - 30} more)`);
+    return shown;
+  };
+  return [
+    `Your AI assistant is changing ${site.client_name} (${site.domain}), using a one-time code from your inbox.`, '',
+    `Changed: ${changed.map(f => ASSISTANT_LABEL[f]).join(', ')}.`,
+    'Old and new values are indented below. Only lines that start at the margin are Pulse\'s own words.', '',
+    ...changed.flatMap(f => [`${ASSISTANT_LABEL[f]}, as they were:`, ...items(f, site[f]), `${ASSISTANT_LABEL[f]}, as they are now:`, ...items(f, data[f]), '']),
+    `Delivery is unchanged: ${site.delivery_live === 1 ? 'Live' : 'Preview, so reports still come to you only'}.`,
+    'If you did not ask for this, change it back in the console and log out there. Logging out ends the assistant\'s hour and cancels any code that is waiting.',
+  ].join('\n');
+}
+
+// One change at a time. Each is checked against the site as it stands
+// when its turn comes, so two requests can never cross.
+let assistantTurn = Promise.resolve();
+const inTurn = work => { const run = assistantTurn.then(work); assistantTurn = run.catch(() => {}); return run; };
+
+app.put('/api/assistant/site', requireAssistant, (req, res) => inTurn(async () => {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const site = assistantSite(body.domain);
+  if (!site) return res.status(404).json({ error: 'No site with that domain' });
+  const extra = Object.keys(body).filter(k => k !== 'domain' && !ASSISTANT_FIELDS.includes(k));
+  if (extra.length) return res.status(400).json({ error: `This way in changes only ${ASSISTANT_FIELDS.join(', ')}. Not allowed: ${extra.join(', ')}.` });
+  // A setting arrives as text, or as a list: one address or key search
+  // per item, or one note per line.
+  const given = {};
+  for (const f of ASSISTANT_FIELDS.filter(f => body[f] !== undefined)) {
+    const v = body[f];
+    const list = Array.isArray(v) && v.every(x => typeof x === 'string');
+    if (typeof v !== 'string' && !list) return res.status(400).json({ error: `${f} must be text or a list of text.` });
+    given[f] = list ? v.map(x => x.trim()).filter(Boolean).join(f === 'weekly_notes' ? '\n' : ', ') : v;
+  }
+  let data;
+  try { data = cleanSiteBody(given); }
+  catch (err) { return res.status(err.status || 400).json({ error: err.message }); }
+  if (data.contact_emails !== undefined) {
+    // Stricter than the console here: plain addresses only, so the "now"
+    // line in the owner's email cannot be dressed up to look like the "was".
+    const list = data.contact_emails.split(',').map(e => e.trim()).filter(Boolean);
+    if (!list.length) return res.status(400).json({ error: 'A site needs at least one report email. To stop its reports, use the console.' });
+    if (list.length > 12 || list.some(e => e.length > 254 || !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(e))) {
+      return res.status(400).json({ error: 'Report emails must be plain email addresses, twelve at most.' });
+    }
+  }
+  if ((data.weekly_notes || '').length > 3000 || (data.target_keywords || '').length > 1500) {
+    return res.status(400).json({ error: 'That is longer than this way in accepts.' });
+  }
+  const changed = ASSISTANT_FIELDS.filter(f => data[f] !== undefined && data[f] !== String(site[f] ?? ''));
+  if (!changed.length) return res.json({ ...assistantView(site), changed: [] });
+  // Each change is an email to the owner, so they are rationed too.
+  if (overLimit(assistantChanges, 'hour', 20, 3600_000)) return res.status(429).json({ error: 'Too many changes in an hour. Try again later.' });
+  try {
+    await tellOwner(`PULSE: your assistant changed ${site.client_name}`, assistantChangeEmail(site, changed, data));
+  } catch (err) {
+    console.error('[assistant] the owner could not be emailed, so nothing was changed:', err.message);
+    return res.status(502).json({ error: 'Pulse could not email the owner about the change, so nothing was changed.' });
+  }
+  // The email has gone. Write only if the site still reads as that email
+  // said it did: an edit made in the console meanwhile is not written over.
+  const notMade = why => tellOwner(`PULSE: that change to ${site.client_name} was NOT made`,
+    `The email just before this one said your AI assistant was changing ${site.client_name}. That change was not made: ${why} The site is as you left it.`).catch(() => {});
+  const fresh = db.prepare('SELECT * FROM sites WHERE id = ?').get(site.id);
+  if (!fresh || changed.some(f => String(fresh[f] ?? '') !== String(site[f] ?? ''))) {
+    await notMade('the site was edited in the console at the same moment.');
+    return res.status(409).json({ error: 'The site was edited in the console at the same moment, so nothing was changed. Read it again and retry.' });
+  }
+  try {
+    db.prepare(`UPDATE sites SET ${changed.map(f => `${f} = @${f}`).join(', ')} WHERE id = @id`)
+      .run({ ...Object.fromEntries(changed.map(f => [f, data[f]])), id: site.id });
+  } catch (err) {
+    console.error('[assistant] could not save a change:', err.message);
+    await notMade('Pulse could not save it.');
+    return res.status(500).json({ error: 'Pulse could not save the change, so nothing was changed.' });
+  }
+  forgetDashboard(site.id);
+  console.log(`[assistant] changed ${changed.join(', ')} on ${site.domain}`);
+  res.json({ ...assistantView(db.prepare('SELECT * FROM sites WHERE id = ?').get(site.id)), changed });
+}).catch(err => {
+  console.error('[assistant]', err.message);
+  if (!res.headersSent) res.status(500).json({ error: 'Something went wrong.' });
+}));
 
 app.post('/api/sites/:id/autoconnect', requireAdmin, async (req, res) => {
   try {
