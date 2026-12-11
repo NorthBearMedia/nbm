@@ -36,7 +36,7 @@ const n0 = v => nf.format(Math.round(v || 0));
 const p1 = v => (v == null ? '' : v.toFixed(1));
 // An error in a few plain words. Older messages in Pulse carry long
 // dashes; they become commas here so nothing new shows one.
-const short = (err, len = 160) => String(err?.message || err || '').replace(/\s*[‒-―]\s*/g, ', ').replace(/\s+/g, ' ').slice(0, len);
+const short = (err, len = 160) => String(err?.message || err || '').replace(/\s*[\u2012-\u2015]\s*/g, ', ').replace(/\s+/g, ' ').slice(0, len);
 const within = (date, w) => date >= w.start && date <= w.end;
 const dayName = iso => formatDate(iso, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n0(n)} times`);
