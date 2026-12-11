@@ -248,7 +248,9 @@ export async function gatherGoogleWatch(site, opts = {}) {
 
   // Pages and searches Google has only just started to show: first seen
   // in the last seven days, with nothing in the month before. That needs
-  // the month of earlier figures to be there, or everything would be new.
+  // earlier figures to be there (three weeks of them at the least), or a
+  // property Google has only just begun counting would have everything
+  // called new. Without them the page says it cannot tell yet.
   const haveHistory = counted[0].date <= addDays(windows.now.start, -21);
   const firstSeen = (rows, field) => {
     const first = new Map();
@@ -297,8 +299,8 @@ export async function gatherGoogleWatch(site, opts = {}) {
     days: counted.slice(-28).map(r => ({ date: r.date, label: dayName(r.date), clicks: r.clicks, shown: r.impressions, position: r.position, counting: Boolean(days.firstIncompleteDate && r.date >= days.firstIncompleteDate) })),
     hours: hourly(hours, now, today),
     keys,
-    newPages: { total: freshPages.length, rows: freshPages.slice(0, 8).map(r => ({ page: pathOf(r.name), ...lean(r) })) },
-    newSearches: { total: freshSearches.length, inKeys: freshSearches.filter(r => r.key).length, rows: freshSearches.slice(0, 8).map(r => ({ query: r.name, key: r.key, ...lean(r) })) },
+    newPages: { known: haveHistory, total: freshPages.length, rows: freshPages.slice(0, 8).map(r => ({ page: pathOf(r.name), ...lean(r) })) },
+    newSearches: { known: haveHistory, total: freshSearches.length, inKeys: freshSearches.filter(r => r.key).length, rows: freshSearches.slice(0, 8).map(r => ({ query: r.name, key: r.key, ...lean(r) })) },
     notes,
   };
   data.verdict = watchVerdict(data);

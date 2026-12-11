@@ -76,7 +76,6 @@
       }
       svg.append(s('text', { x: L - 6, y: yOf(0) + 3, 'text-anchor': 'end' }, '0'));
       const band = (W - L - R) / items.length, bw = Math.max(2, Math.min(24, band - 2));
-      let lastTickEnd = -Infinity;
       items.forEach((it, i) => {
         const col = s('g', { class: 'col' });
         const x = L + i * band + (band - bw) / 2, bh = it.value > 0 ? Math.max(1.5, plotH * (it.value / max)) : 0;
@@ -90,14 +89,20 @@
         col.append(s('rect', { class: 'hit', x: L + i * band, y: T, width: band, height: plotH }));
         hover(col, it.strong, it.lines);
         svg.append(col);
-        if (it.tick) {
-          const cx = L + i * band + band / 2, half = it.tick.length * 3.1;
-          if (cx - half > lastTickEnd + 6 && cx + half <= W) {
-            svg.append(s('text', { x: cx, y: H - 5, 'text-anchor': 'middle' }, it.tick));
-            lastTickEnd = cx + half;
-          }
-        }
       });
+      // Labels under the columns. The ones that name a day go in first;
+      // the rest only where there is room left, so a narrow chart keeps
+      // its days and drops the hours in between.
+      const placed = [];
+      for (const lead of [true, false]) {
+        items.forEach((it, i) => {
+          if (!it.tick || Boolean(it.lead) !== lead) return;
+          const half = it.tick.length * 3.1, cx = Math.min(Math.max(L + i * band + band / 2, L + half), W - half);
+          if (placed.some(([a, b]) => cx - half < b + 6 && cx + half > a - 6)) return;
+          placed.push([cx - half, cx + half]);
+          svg.append(s('text', { x: cx, y: H - 5, 'text-anchor': 'middle' }, it.tick));
+        });
+      }
       svg.append(s('line', { class: 'base', x1: L, x2: W - R, y1: yOf(0), y2: yOf(0) }));
       box.replaceChildren(svg);
     });
@@ -166,7 +171,7 @@
         value: r.shown, tone: r.complete ? 'accent' : 'pending',
         strong: `Shown ${times(r.shown)}`,
         lines: [`${r.label}, ${hh(r.hour)}:00 to ${hh(r.hour)}:59`, visitors(r.clicks), !r.complete && 'Google is still counting this hour'],
-        tick: r.hour === 0 ? r.label : r.hour % 6 === 0 ? `${hh(r.hour)}:00` : '',
+        tick: r.hour === 0 ? r.label : r.hour % 6 === 0 ? `${hh(r.hour)}:00` : '', lead: r.hour === 0,
       })), 'Times shown in Google for each of the last hours. The figures are in the table under the chart.'),
       figures(['Hour', 'Visitors', 'Times shown'], hr.strip.slice().reverse().map(r => [`${r.label}, ${hh(r.hour)}:00${r.complete ? '' : ' (still counting)'}`, n0(r.clicks), n0(r.shown)])));
     return panel;
@@ -179,7 +184,7 @@
       value: d[field], tone: d.counting ? 'pending' : inWindow(d) ? 'accent' : 'context',
       strong: field === 'clicks' ? visitors(d.clicks) : `Shown ${times(d.shown)}`,
       lines: [d.label, field === 'clicks' ? `Shown ${times(d.shown)}` : visitors(d.clicks), d.counting && 'Google is still counting this day'],
-      tick: d.label.startsWith('Mon') ? d.label.replace(/^\S+\s/, '') : '',
+      tick: d.label.startsWith('Mon') ? d.label.replace(/^\S+\s/, '') : '', lead: true,
     })), label, 200);
     return h('div', { class: 'panel' },
       h('h2', { text: 'Day by day' }),
@@ -239,18 +244,19 @@
       h('td', { class: 'num', 'data-label': 'Visitors', text: n0(r.clicks) }),
       h('td', { class: 'num', 'data-label': 'Position', text: p1(r.position) })];
     const more = (total, listed, how) => (total > listed ? ` ${n0(total)} in all; ${how}.` : '');
+    const tooNew = 'Google has not been counting this site for long enough to tell what is new. This fills in once there are three weeks of earlier figures.';
     const pages = h('div', { class: 'panel' },
       h('h2', { text: 'Pages Google has started to show' }),
       h('div', { class: 'hint', text: `Pages shown in a search in the last 7 days that were not shown at all in the month before.${more(w.newPages.total, w.newPages.rows.length, `the ${n0(w.newPages.rows.length)} shown most are listed`)}` }),
       w.newPages.rows.length
         ? table(['Page', 'First shown', 'Times shown', 'Visitors', 'Position'], w.newPages.rows.map(r => h('tr', null, h('td', { class: 'lead' }, pageLink(r.page)), nums(r))))
-        : h('div', { class: 'soft', text: 'No new pages in the last 7 days.' }));
+        : h('div', { class: 'soft', text: w.newPages.known ? 'No new pages in the last 7 days.' : tooNew }));
     const searches = h('div', { class: 'panel' },
       h('h2', { text: 'Searches Google has started to show you for' }),
       h('div', { class: 'hint', text: `Searches the site was shown for in the last 7 days and not in the month before, leaving out ones that name the business. Ones that belong to a key search come first; most of the rest are one-offs.${more(w.newSearches.total, w.newSearches.rows.length, `${n0(w.newSearches.rows.length)} are listed`)}` }),
       w.newSearches.rows.length
         ? table(['Search', 'First shown', 'Times shown', 'Visitors', 'Position'], w.newSearches.rows.map(r => h('tr', null, h('td', { class: 'lead' }, h('span', { class: 'name', text: r.query }), r.key && h('span', { class: 'sub', text: `Part of the key search "${r.key}"` })), nums(r))))
-        : h('div', { class: 'soft', text: 'No new searches in the last 7 days.' }));
+        : h('div', { class: 'soft', text: w.newSearches.known ? 'No new searches in the last 7 days.' : tooNew }));
     return h('div', { class: 'watch-cols' }, pages, searches);
   }
 
@@ -259,7 +265,7 @@
       'Everything here comes from Google Search Console and nowhere else. Google goes on counting a day for some hours after it ends, so the newest figures can still rise a little.',
       'Position is the average place in Google\'s results at the times the site was shown. Google only records a position when the site was actually shown, so a search marked Not shown has no position: the site may sit too far down to be seen, or not be there at all.',
       'A key search stands for the whole family of searches that contain its words. One marked Exact is that one search on its own.',
-      `Non-brand means searches that do not include the name ${w.site.clientName}.`,
+      `Non-brand means searches that do not include the name ${w.site.clientName}. Google keeps some searches private and never lists them: they are in the totals, but they cannot be counted as non-brand or put against a key search.`,
       'The verdict is worked out by rule, not by eye. Each key search that is up or newly showing counts one for; each one down or no longer showing counts one against; so does the non-brand times shown. Two or more either way decides whether the key searches are gaining or losing ground. Visitors from Google are judged on their own. A count is only called up or down when it has moved by at least 8 and at least 12 percent, a position when it has moved a full place on at least 10 showings each week, and a single showing never counts.',
       `The 7 day figures use Google's days, which on the UK clock run from ${w.googleDay}, and leave out the day still running. The hour by hour figures are on the UK clock.`,
       'This page is private to you. Nothing on it is sent to a client.',
