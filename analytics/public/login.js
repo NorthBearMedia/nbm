@@ -6,6 +6,10 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
     body: JSON.stringify({ password: document.getElementById('password').value }),
   });
   const data = await res.json().catch(() => ({}));
-  if (res.ok) location.href = '/';
+  // After signing in, go back to the Google watch page that asked for it.
+  // Only that one shape of address is honoured, so a link can never send
+  // the owner anywhere else.
+  const next = new URLSearchParams(location.search).get('next') || '';
+  if (res.ok) location.href = /^\/watch\/\d{1,9}$/.test(next) ? next : '/';
   else document.getElementById('error').textContent = data.error || 'Login failed';
 });

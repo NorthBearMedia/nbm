@@ -118,6 +118,26 @@ search only, so `[man tge]` answers "do we show for the bare search at all?".
 The weekly page marks such a row EXACT, and the dashboard and full report
 follow the same rule. A site can have up to 15 key searches.
 
+**The Google watch.** A site with key searches and a Search Console property
+also has a private page for the owner, `/watch/<site id>` (the **Google watch**
+button on its card), that answers "are we moving the right way on Google?" from
+Search Console alone (`lib/google-watch.js`, `public/watch.js`). It gives a
+verdict worked out by rule with the reasons under it; the last 7 days Google
+has counted against the 7 before; today so far, hour by hour, against the same
+hours yesterday and a week ago; each key search with its direction, position,
+a 14 day strip and the page Google shows for it; and the pages and searches
+Google has only just started to show. Google publishes hourly figures about six
+hours behind and counts its days on Pacific time, so the page compares only
+finished hours, leaves the day still running out of every 7 day total, and
+takes in a day that has ended only once Google has counted most of its hours,
+so a delay at Google is not read as a fall. A read is kept for ten minutes and
+the page asks again every fifteen. At 08:00 on weekdays the owner gets one
+short plain email covering the sites on the weekly rankings report, with the
+verdict and a link to the page. If Google cannot be read or the email cannot be
+sent at 08:00 there is a second try at 08:30, and a restart sends it up to
+18:00 if it has not gone. That email goes to the owner only and once a day, and
+nothing on the page reaches a client.
+
 **A way in for the owner's AI assistant.** The assistant has no console
 password. To change a site's weekly notes, report emails or key searches it
 asks for a one-time code (`POST /api/assistant/code`), which Pulse emails to
