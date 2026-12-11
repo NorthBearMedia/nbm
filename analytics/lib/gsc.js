@@ -100,6 +100,36 @@ export async function fetchRows(siteUrl, start, end, dimensions = []) {
   return out;
 }
 
+// Hour by hour, for the Google watch page. Google publishes these about
+// six hours behind, in Pacific time, for the last ten days, and says
+// which hour is the first that is still being counted. Returns { rows:
+// [{ at, clicks, impressions, position }], firstIncompleteHour }, oldest
+// first, where `at` is the start of the hour as Google gave it (an ISO
+// time with its offset). Google's reference writes the marker's name two
+// ways, so both are read.
+export async function fetchHours(siteUrl, start, end) {
+  const data = await query(siteUrl, { startDate: start, endDate: end, dimensions: ['hour'], rowLimit: 5000, dataState: 'hourly_all' });
+  const rows = (data.rows || [])
+    .map(r => ({ at: String(r.keys?.[0] || ''), clicks: r.clicks || 0, impressions: r.impressions || 0, position: r.position || 0 }))
+    .filter(r => !Number.isNaN(Date.parse(r.at)))
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return { rows, firstIncompleteHour: data.metadata?.firstIncompleteHour || data.metadata?.first_incomplete_hour || null };
+}
+
+// Day by day totals, private searches included, with the first day Google
+// is still counting: figures for that day and any after it can still rise.
+// The days are Google's own, on Pacific time, and the day still running
+// comes back as a row of noughts. Returns { rows: [{ date, clicks,
+// impressions, position }], firstIncompleteDate }.
+export async function fetchDays(siteUrl, start, end) {
+  const data = await query(siteUrl, { startDate: start, endDate: end, dimensions: ['date'], rowLimit: 5000, dataState: 'all' });
+  const rows = (data.rows || [])
+    .map(r => ({ date: String(r.keys?.[0] || ''), clicks: r.clicks || 0, impressions: r.impressions || 0, position: r.position || 0 }))
+    .filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r.date))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return { rows, firstIncompleteDate: data.metadata?.firstIncompleteDate || data.metadata?.first_incomplete_date || null };
+}
+
 export async function testConnection(siteUrl) {
   await query(siteUrl, { startDate: '2024-01-01', endDate: '2024-01-02', dimensions: [], rowLimit: 1 });
   return true;

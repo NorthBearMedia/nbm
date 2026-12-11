@@ -24,6 +24,7 @@ import * as fathom from './lib/fathom.js';
 import { scheduleOpsSweep, runOpsSweep, runInjectionTest, runInjectionRollout, managedGscDiagnosis, rotateInjectToken } from './lib/ops.js';
 import { buildInjectorScript, buildSnippet, rootDirFor, ID_RULES, ID_HINTS, injectorEnabled } from './lib/inject.js';
 import { uptimeOverview, statusFeed, feedTokenMatches, setMonitorFlags, sendAlert, rotateFeedToken } from './lib/monitor.js';
+import { gatherGoogleWatch } from './lib/google-watch.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -756,6 +757,29 @@ app.get('/api/sites/:id/preview.pdf', requireAdmin, async (req, res) => {
   }
 });
 
+// The Google watch: one site's live picture from Search Console, for the
+// owner only. A read is kept for ten minutes so an open page (it asks
+// again every fifteen) and a second tab do not each go to Google. The
+// Refresh button asks for a new read, at most once a minute. A change to
+// the site's key searches or its property is seen at once.
+const watchReads = new Map();
+function watchFor(site, fresh) {
+  const sig = [site.gsc_site_url, site.target_keywords, site.client_name, site.domain].join('|');
+  const held = watchReads.get(site.id);
+  if (held && held.sig === sig && Date.now() - held.at < (fresh ? 60_000 : 10 * 60_000)) return held.data;
+  const data = gatherGoogleWatch(site);
+  watchReads.set(site.id, { at: Date.now(), sig, data });
+  // A failed read is not kept: the next request tries Google again.
+  data.catch(() => { if (watchReads.get(site.id)?.data === data) watchReads.delete(site.id); });
+  return data;
+}
+app.get('/api/sites/:id/watch', requireAdmin, async (req, res) => {
+  const site = db.prepare('SELECT * FROM sites WHERE id = ?').get(req.params.id);
+  if (!site) return res.status(404).json({ error: 'Site not found' });
+  try { res.json(await watchFor(site, req.query.fresh === '1')); }
+  catch (err) { res.status(err?.status === 409 ? 409 : 502).json({ error: String(err?.message || err).slice(0, 500) }); }
+});
+
 app.get('/api/sites/:id/reports', requireAdmin, (req, res) => {
   res.json(db.prepare('SELECT id, period_start, period_end, period_label, sent_to, trigger_type, status, error, created_at, pdf_path FROM reports WHERE site_id = ? ORDER BY id DESC LIMIT 50').all(req.params.id));
 });
@@ -1180,6 +1204,17 @@ Email <a href="mailto:info@northbearmedia.co.uk">info@northbearmedia.co.uk</a> a
 });
 
 app.get('/login', (req, res) => res.sendFile(join(__dirname, 'public', 'login.html')));
+
+// The Google watch page, for the owner only. The page itself holds no
+// figures: it reads them from /api/sites/:id/watch, which needs the
+// owner's session. Not signed in, the owner lands on the sign-in page and
+// comes straight back here afterwards (the morning email links here).
+app.get('/watch/:id', (req, res) => {
+  if (!/^\d{1,9}$/.test(req.params.id)) return res.redirect('/');
+  if (!isValidSession(req.cookies?.pulse_session)) return res.redirect(`/login?next=/watch/${req.params.id}`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(join(__dirname, 'public', 'watch.html'));
+});
 
 app.get('/', (req, res) => {
   if (!isValidSession(req.cookies?.pulse_session)) return res.redirect('/login');

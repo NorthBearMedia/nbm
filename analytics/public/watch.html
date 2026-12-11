@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Google watch, North Bear Pulse</title>
+  <link rel="icon" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <style>
+    /* The Google watch page. Colours are the console's own; the three
+       chart tones are named here so they change in one place. */
+    :root { --watch-accent: #4DB88C; --watch-context: #70767E; --watch-lower: #2E7A5C; }
+    .watch-site { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: -6px 0 20px; }
+    .watch-site h1 { font-family: var(--display); font-weight: 800; font-stretch: 76%; text-transform: uppercase; font-size: 38px; line-height: 1; letter-spacing: 0.01em; }
+    .watch-site a { color: var(--green); font-family: var(--mono); font-size: 11px; text-decoration: none; }
+    .watch-site .hint { margin-left: auto; font-family: var(--mono); font-size: 10.5px; }
+    #root.stale { opacity: 0.55; transition: opacity 0.15s; }
+
+    .verdict { border-left: 4px solid var(--text-muted); padding-left: 24px; }
+    .verdict.up { border-left-color: var(--green); }
+    .verdict.down { border-left-color: var(--red); }
+    .verdict.mixed { border-left-color: var(--amber); }
+    .verdict .head { display: flex; align-items: center; gap: 12px; }
+    .verdict .mark { font-size: 22px; line-height: 1; color: var(--text-muted); }
+    .verdict.up .mark { color: var(--green); }
+    .verdict.down .mark { color: var(--red); }
+    .verdict.mixed .mark { color: var(--amber); }
+    .verdict h2 { font-size: 40px; margin: 0; }
+    .verdict .detail { font-size: 17px; margin-top: 10px; }
+    .verdict .tally { color: var(--text-secondary); margin-top: 4px; font-size: 14px; }
+    .verdict ul { margin: 16px 0 0 18px; display: grid; gap: 6px; color: var(--text-secondary); font-size: 14px; max-width: 880px; }
+    .verdict .hint { margin-top: 16px; line-height: 1.7; }
+
+    .kpi .value { font-size: 32px; }
+    .kpi .delta .vs { display: block; margin-top: 2px; }
+    .kpi .delta.down { color: var(--red); }
+    .kpi-grid { margin-bottom: 20px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+    .watch-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+    .watch-cols .panel { margin-bottom: 0; }
+    .watch-cols { margin-bottom: 20px; }
+    .panel > .hint { line-height: 1.6; margin-bottom: 14px; max-width: 880px; }
+    .panel h3 { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-muted); margin: 18px 0 8px; }
+
+    .chart { width: 100%; }
+    .chart svg { display: block; overflow: visible; }
+    .chart text { font-family: var(--mono); font-size: 9.5px; fill: var(--text-muted); }
+    .chart .grid { stroke: rgba(255, 255, 255, 0.09); stroke-width: 1; }
+    .chart .base { stroke: rgba(255, 255, 255, 0.28); stroke-width: 1; }
+    .chart .bar.accent { fill: var(--watch-accent); }
+    .chart .bar.context { fill: var(--watch-context); }
+    .chart .bar.pending { fill: rgba(77, 184, 140, 0.18); stroke: var(--watch-accent); stroke-width: 1.5; }
+    .chart .hit { fill: transparent; }
+    .chart .col.on .bar { filter: brightness(1.25); }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 10px; font-size: 12px; color: var(--text-secondary); }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .legend i.accent { background: var(--watch-accent); }
+    .legend i.context { background: var(--watch-context); }
+    .legend i.lower { background: var(--watch-lower); }
+    .legend i.pending { background: rgba(77, 184, 140, 0.18); box-shadow: inset 0 0 0 1.5px var(--watch-accent); }
+    .legend i.empty { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+
+    details.figures { margin-top: 10px; }
+    details.figures summary { cursor: pointer; font-family: var(--mono); font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-muted); }
+    details.figures summary:hover { color: var(--text); }
+    details.figures .scroll { max-height: 280px; overflow: auto; margin-top: 10px; }
+
+    table.data td, table.data th { vertical-align: top; }
+    table.data td.num, table.data th.num { white-space: nowrap; }
+    table.data tr.group td { font-family: var(--mono); font-size: 10px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-muted); padding-top: 16px; }
+    table.data tr.group:first-child td { padding-top: 4px; }
+    table.data .sub { display: block; color: var(--text-muted); font-size: 11.5px; margin-top: 2px; }
+    table.data .soft { color: var(--text-muted); }
+    table.data .name { font-weight: 600; overflow-wrap: anywhere; }
+    table.data td.when { white-space: nowrap; }
+    table.hours th.num { white-space: normal; }
+    table.hours .name { overflow-wrap: normal; white-space: nowrap; }
+    table.hours .sub { white-space: nowrap; }
+    table.data a { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+    table.data a:hover { color: var(--green); }
+    .move { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+    .move i { font-style: normal; font-size: 10px; color: var(--text-muted); }
+    .move.up i, .move.new i { color: var(--green); }
+    .move.down i, .move.gone i { color: var(--red); }
+    .move.none { color: var(--text-muted); }
+    .strip { display: inline-grid; grid-template-columns: repeat(14, 11px); gap: 2px; vertical-align: middle; }
+    .strip i { width: 11px; height: 11px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); }
+    .strip i.one { background: var(--watch-accent); box-shadow: none; }
+    .strip i.lower { background: var(--watch-lower); box-shadow: none; }
+    .strip i.on { outline: 2px solid var(--text); outline-offset: 1px; }
+
+    .smallprint { color: var(--text-muted); font-size: 12.5px; line-height: 1.7; max-width: 900px; }
+    .smallprint li { margin: 0 0 6px 18px; }
+    .watch-error { border-left: 4px solid var(--amber); }
+    .watch-error p { margin-top: 8px; color: var(--text-secondary); line-height: 1.6; max-width: 760px; }
+
+    #tip { position: fixed; z-index: 50; pointer-events: none; opacity: 0; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 2px; padding: 9px 11px; font-size: 12px; line-height: 1.5; max-width: 260px; color: var(--text-secondary); transition: opacity 0.08s; }
+    #tip.show { opacity: 1; }
+    #tip strong { display: block; color: var(--text); font-size: 13.5px; }
+    #tip span { display: block; }
+
+    @media (max-width: 980px) {
+      .watch-cols { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .verdict h2 { font-size: 30px; }
+      .watch-site h1 { font-size: 30px; }
+      .watch-site .hint { margin-left: 0; width: 100%; }
+      /* Wide tables become one card per row: the name, then each figure
+         under its own label, two to a line. */
+      table.cards thead { display: none; }
+      table.cards, table.cards tbody { display: block; width: 100%; }
+      table.cards tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+      table.cards tr:last-child { border-bottom: none; padding-bottom: 0; }
+      table.cards td, table.cards td.num { display: block; border: none; padding: 0; text-align: left; }
+      table.cards td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--text-muted); font-family: var(--mono); font-size: 9px; letter-spacing: 0.09em; text-transform: uppercase; }
+      table.cards td.lead, table.cards td.wide { grid-column: 1 / -1; }
+      table.cards td.last { order: 9; }
+      table.cards td.extra { display: none; }
+      table.cards .sub { display: inline; margin-left: 6px; }
+      table.cards td.lead .sub { display: block; margin-left: 0; }
+      table.cards.slim tr { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .container { padding: 0 16px 60px; }
+      .panel { padding: 16px; }
+      .verdict { padding-left: 16px; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <img class="logo" src="/assets/nbm-logo-light-trimmed.png" alt="North Bear Media">
+      <div>
+        <div class="title">Google <span>watch</span></div>
+        <div class="subtitle">North Bear Pulse, for your eyes only</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" id="refreshBtn" title="Ask Google for the newest figures now">Refresh from Google</button>
+      <a class="btn" href="/">All sites</a>
+    </div>
+    <div id="root"><div class="loading-overlay"><div class="spinner"></div>Reading Google Search Console…</div></div>
+  </div>
+  <div id="tip" role="status" aria-live="polite"></div>
+  <script src="/watch.js?v=1"></script>
+</body>
+</html>

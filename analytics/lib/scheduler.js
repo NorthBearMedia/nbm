@@ -136,8 +136,19 @@ export function startScheduler() {
   const siteChecks = async () => { const { runAllSiteChecks } = await import('./sitecheck.js'); return runAllSiteChecks(); };
   cron.schedule('35 4 * * *', () => siteChecks().catch(e => console.error('[sitecheck]', e.message)), { timezone: config.timezone, noOverlap: true });
   setTimeout(() => siteChecks().catch(e => console.error('[sitecheck]', e.message)), 150_000);
+  // The Google watch: one short email to the owner at 08:00 on weekdays,
+  // for the sites on the weekly rankings report. The 08:30 run is a second
+  // try if the first could not send, and a restart later in the working
+  // day sends it if it has not gone yet. It never goes twice in a day.
+  const googleWatch = async ({ catchUp = false } = {}) => {
+    const { sendGoogleWatch, isWatchDay } = await import('./google-watch.js');
+    return catchUp && !isWatchDay() ? { sent: false, reason: 'outside weekday working hours' } : sendGoogleWatch();
+  };
+  cron.schedule('0,30 8 * * 1-5', () => googleWatch().catch(e => console.error('[google-watch]', e.message)), { timezone: config.timezone, noOverlap: true });
+  setTimeout(() => googleWatch({ catchUp: true }).catch(e => console.error('[google-watch]', e.message)), 120_000);
   setTimeout(() => runRound().catch(e => console.error('[monitor]', e.message)), 20_000);
   setTimeout(() => runDailyChecks().catch(e => console.error('[monitor-daily]', e.message)), 90_000);
   console.log(`[scheduler] running (timezone ${config.timezone}) — reports hourly, Clarity 03:40+13:40, DB backup hourly`);
   console.log('[monitor] site monitoring every 5 minutes, certificate and domain dates daily at 04:10');
+  console.log('[google-watch] owner email at 08:00 on weekdays');
 }

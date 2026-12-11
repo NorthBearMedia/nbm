@@ -448,6 +448,7 @@ function renderSites() {
         <button class="btn small" data-act="copy-link">Copy dashboard link</button>
         <button class="btn small" data-act="rotate-link">New link</button>
         <a class="btn small" href="/r/${esc(s.dashboard_token)}" target="_blank" rel="noopener">Open dashboard</a>
+        ${s.gsc_site_url && s.target_keywords ? `<a class="btn small" href="/watch/${s.id}" target="_blank" rel="noopener" title="Is this site moving the right way on Google? Live from Search Console, for you only.">Google watch</a>` : ''}
         <a class="btn small" href="/api/sites/${s.id}/preview.pdf" target="_blank" rel="noopener">Preview PDF</a>
         <button class="btn small" data-act="send">Send report now</button>
         <button class="btn small" data-act="test">Test connections</button>
