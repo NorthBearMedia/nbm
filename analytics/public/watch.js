@@ -4,6 +4,7 @@
 (() => {
   const siteId = (location.pathname.match(/^\/watch\/(\d+)/) || [])[1];
   const root = document.getElementById('root');
+  const notice = document.getElementById('notice');
   const tip = document.getElementById('tip');
   const refreshBtn = document.getElementById('refreshBtn');
   const SVG = 'http://www.w3.org/2000/svg';
@@ -60,10 +61,13 @@
   // ---------- a column chart ----------
   // One measure, one axis. items: [{ value, tone, strong, lines, tick }].
   // Columns are capped at 24px with a 2px gap, rounded at the data end.
+  // The top of the axis: a round number at or above the tallest column,
+  // chosen so the line half way up is a whole number too.
   function niceMax(v) {
     const pow = 10 ** Math.floor(Math.log10(Math.max(v, 1)));
-    return [1, 2, 3, 4, 5, 6, 8, 10].map(m => m * pow).find(m => m >= v) || v;
+    return (pow === 1 ? [2, 4, 6, 8, 10] : [1, 2, 3, 4, 5, 6, 8, 10]).map(m => m * pow).find(m => m >= v) || v;
   }
+  const axis = v => (v >= 10000 ? `${+(v / 1000).toFixed(1)}K` : n0(v));
   function columns(items, label, height = 150) {
     const box = h('div', { class: 'chart' });
     charts.push(() => {
@@ -72,7 +76,7 @@
       const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': label });
       const plotH = H - T - B, yOf = v => T + plotH * (1 - v / max);
       for (const v of [max, max / 2]) {
-        svg.append(s('line', { class: 'grid', x1: L, x2: W - R, y1: yOf(v), y2: yOf(v) }), s('text', { x: L - 6, y: yOf(v) + 3, 'text-anchor': 'end' }, n0(v)));
+        svg.append(s('line', { class: 'grid', x1: L, x2: W - R, y1: yOf(v), y2: yOf(v) }), s('text', { x: L - 6, y: yOf(v) + 3, 'text-anchor': 'end' }, axis(v)));
       }
       svg.append(s('text', { x: L - 6, y: yOf(0) + 3, 'text-anchor': 'end' }, '0'));
       const band = (W - L - R) / items.length, bw = Math.max(2, Math.min(24, band - 2));
@@ -198,7 +202,7 @@
   }
 
   function keysPanel(w) {
-    const marks = { up: '▲', new: '▲', down: '▼', gone: '▼', level: '●', none: '○' };
+    const marks = { up: '▲', new: '▲', back: '▲', down: '▼', gone: '▼', level: '●', none: '○' };
     const rows = w.keys.map(k => {
       const d = k.direction, a = k.now, b = k.before, e = k.earlier;
       const strip = h('span', { class: 'strip', role: 'img', 'aria-label': `Shown on ${k.strip.filter(c => c.shown).length} of the last ${k.strip.length} days` }, k.strip.map(c => {
@@ -235,8 +239,9 @@
   }
 
   function newPanel(w) {
-    const site = `https://${w.site.domain}`;
-    const pageLink = path => (path === 'Homepage' ? h('a', { href: `${site}/`, target: '_blank', rel: 'noopener', text: 'Homepage' }) : h('a', { href: site + encodeURI(path), target: '_blank', rel: 'noopener', text: path }));
+    // The link is the address Google gave, and only when it is plainly a
+    // web address. The reader sees the short form.
+    const pageLink = r => (/^https?:\/\//i.test(r.url || '') ? h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer', text: r.page }) : h('span', { class: 'name', text: r.page }));
     const table = (head, rows) => h('table', { class: 'data cards slim' }, h('thead', null, h('tr', null, head.map((t, i) => h('th', { class: i > 1 ? 'num' : '', text: t })))), h('tbody', null, rows));
     const nums = r => [
       h('td', { class: 'when', 'data-label': 'First shown', text: r.firstLabel }),
@@ -244,12 +249,12 @@
       h('td', { class: 'num', 'data-label': 'Visitors', text: n0(r.clicks) }),
       h('td', { class: 'num', 'data-label': 'Position', text: p1(r.position) })];
     const more = (total, listed, how) => (total > listed ? ` ${n0(total)} in all; ${how}.` : '');
-    const tooNew = 'Google has not been counting this site for long enough to tell what is new. This fills in once there are three weeks of earlier figures.';
+    const tooNew = 'There are not yet four weeks of earlier Google figures for this site, so Pulse cannot tell what is new.';
     const pages = h('div', { class: 'panel' },
       h('h2', { text: 'Pages Google has started to show' }),
       h('div', { class: 'hint', text: `Pages shown in a search in the last 7 days that were not shown at all in the month before.${more(w.newPages.total, w.newPages.rows.length, `the ${n0(w.newPages.rows.length)} shown most are listed`)}` }),
       w.newPages.rows.length
-        ? table(['Page', 'First shown', 'Times shown', 'Visitors', 'Position'], w.newPages.rows.map(r => h('tr', null, h('td', { class: 'lead' }, pageLink(r.page)), nums(r))))
+        ? table(['Page', 'First shown', 'Times shown', 'Visitors', 'Position'], w.newPages.rows.map(r => h('tr', null, h('td', { class: 'lead' }, pageLink(r)), nums(r))))
         : h('div', { class: 'soft', text: w.newPages.known ? 'No new pages in the last 7 days.' : tooNew }));
     const searches = h('div', { class: 'panel' },
       h('h2', { text: 'Searches Google has started to show you for' }),
@@ -266,7 +271,9 @@
       'Position is the average place in Google\'s results at the times the site was shown. Google only records a position when the site was actually shown, so a search marked Not shown has no position: the site may sit too far down to be seen, or not be there at all.',
       'A key search stands for the whole family of searches that contain its words. One marked Exact is that one search on its own.',
       `Non-brand means searches that do not include the name ${w.site.clientName}. Google keeps some searches private and never lists them: they are in the totals, but they cannot be counted as non-brand or put against a key search.`,
-      'The verdict is worked out by rule, not by eye. Each key search that is up or newly showing counts one for; each one down or no longer showing counts one against; so does the non-brand times shown. Two or more either way decides whether the key searches are gaining or losing ground. Visitors from Google are judged on their own. A count is only called up or down when it has moved by at least 8 and at least 12 percent, a position when it has moved a full place on at least 10 showings each week, and a single showing never counts.',
+      'The verdict is worked out by rule, not by eye. A key search counts one for when it is up, or when it has started to show or come back on at least 3 showings. It counts one against when it is down, or when it has stopped showing after at least 3 showings in the 7 days before. Two or more either way decides whether the key searches are gaining or losing ground. Visitors from Google are judged on their own.',
+      'A count is only called up or down when it has moved by at least 8 and at least 12 percent. A position is only called up or down when it has moved a full place on at least 10 showings in each of the two weeks. A search shown more often but lower down, or higher up but less often, is called neither.',
+      'Newly showing means the site was not shown for that search at all in the month before. Showing again means it was, but not in the 7 days before.',
       `The 7 day figures use Google's days, which on the UK clock run from ${w.googleDay}, and leave out the day still running. The hour by hour figures are on the UK clock.`,
       'This page is private to you. Nothing on it is sent to a client.',
     ];
@@ -277,21 +284,49 @@
     const at = new Date(w.fetchedAt).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
     return h('div', { class: 'watch-site' },
       h('h1', { text: w.site.clientName }),
-      w.site.domain && h('a', { href: `https://${w.site.domain}`, target: '_blank', rel: 'noopener', text: w.site.domain }),
+      w.site.domain && h('a', { href: `https://${w.site.domain}`, target: '_blank', rel: 'noopener noreferrer', text: w.site.domain }),
       h('span', { class: 'hint', text: `Read from Google at ${at}. This page checks again every 15 minutes while it is open.` }));
   }
 
+  // A line above the figures when a later check did not work, so the
+  // reader knows the figures under it are the earlier ones.
+  function note(text) {
+    notice.textContent = text || '';
+    notice.hidden = !text;
+  }
+  const checkedAt = w => new Date(w.fetchedAt).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+
   function render(w) {
-    shown = w;
+    // Built in full before anything on the page is replaced, so figures
+    // this page cannot draw leave the last good page standing.
+    const open = [...root.querySelectorAll('details.figures')].map(d => d.open);
+    const before = charts;
     charts = [];
+    let parts;
+    try {
+      parts = [siteLine(w), verdict(w), tiles(w), h('div', { class: 'watch-cols' }, hoursPanel(w), daysPanel(w)), keysPanel(w), newPanel(w), smallPrint(w)];
+    } catch (err) {
+      charts = before;
+      throw err;
+    }
+    shown = w;
     document.title = `${w.site.clientName}: ${w.verdict.headline}. Google watch`;
-    root.replaceChildren(siteLine(w), verdict(w), tiles(w), h('div', { class: 'watch-cols' }, hoursPanel(w), daysPanel(w)), keysPanel(w), newPanel(w), smallPrint(w));
+    root.replaceChildren(...parts);
+    // A table of figures the reader had open stays open.
+    root.querySelectorAll('details.figures').forEach((d, i) => { d.open = Boolean(open[i]); });
     for (const draw of charts) draw();
   }
   function problem(title, text) {
     shown = null;
     charts = [];
+    note('');
     root.replaceChildren(h('div', { class: 'panel watch-error' }, h('h2', { text: title }), h('p', { text }), h('p', null, h('a', { class: 'btn', href: '/', text: 'Back to all sites' }))));
+  }
+  // A check that did not work. With figures already on the page they
+  // stay, under a line saying so; with none, the page says what happened.
+  function failed(title, text) {
+    if (shown) note(`${title}: ${text} The figures below are from ${checkedAt(shown)}.`);
+    else problem(title, text);
   }
 
   // ---------- loading ----------
@@ -300,15 +335,28 @@
     refreshBtn.disabled = true;
     root.classList.add('stale');
     try {
-      const res = await fetch(`/api/sites/${siteId}/watch${fresh ? '?fresh=1' : ''}`, { headers: { Accept: 'application/json' } });
-      if (res.status === 401) { location.href = `/login?next=/watch/${siteId}`; return; }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) problem(res.status === 404 ? 'That site is not in Pulse' : 'The Google watch could not be read', data.error || 'Something went wrong. Try again in a minute.');
-      else render(data);
+      let res, data;
+      try {
+        res = await fetch(`/api/sites/${siteId}/watch${fresh ? '?fresh=1' : ''}`, { headers: { Accept: 'application/json' } });
+        if (res.status === 401) { location.href = `/login?next=/watch/${siteId}`; return; }
+        data = await res.json().catch(() => null);
+      } catch {
+        return failed('Pulse could not be reached', 'Check the connection and try again.');
+      }
       lastLoad = Date.now();
-    } catch {
-      // A dropped connection keeps the figures already on the page.
-      if (!shown) problem('Pulse could not be reached', 'Check the connection and try again.');
+      // The site has gone, or has nothing to watch any more: the old
+      // figures no longer stand.
+      if (res.status === 404) return problem('That site is not in Pulse', 'It may have been removed. Go back to all sites and open the Google watch from a site card.');
+      if (res.status === 409) return problem('Nothing to watch yet', data?.error || 'This site is missing its key searches or its Search Console property.');
+      if (!res.ok) return failed('The Google watch could not be read', data?.error || 'Something went wrong. Try again in a minute.');
+      try {
+        if (!data || !data.verdict || !Array.isArray(data.keys)) throw new Error('not the watch figures');
+        render(data);
+        note('');
+      } catch (err) {
+        console.error('[watch] the page could not be drawn', err);
+        failed('This page could not be drawn', 'The figures came back in a form the page does not know. Reload the page, and if it stays, tell whoever looks after Pulse.');
+      }
     } finally {
       refreshBtn.disabled = false;
       root.classList.remove('stale');

@@ -8,8 +8,8 @@
 //     are compared, so today is never set against a fuller yesterday.
 //   - Day by day figures, and the figures for each search, come in
 //     Google's own days, which run on Pacific time (for the UK, 8am to
-//     8am). The day still running is left out of every comparison; the
-//     day that has just ended is used, and flagged while it fills in.
+//     8am). The day still running is left out of every comparison, and a
+//     day that has ended goes in only once Google has counted most of it.
 //   - A position is only recorded when the site was actually shown. A
 //     search the site is never shown for has no position here at all,
 //     and the page says so rather than guess.
@@ -22,13 +22,25 @@ import { keySearchesOf, matchesKeySearch, brandMatcher, weekChange, spanText, is
 
 const HOUR = 3_600_000;
 const GOOGLE_ZONE = 'America/Los_Angeles';
+// A day that has ended goes into the seven day totals once Google has
+// finished counting this many of its 24 hours. The hours still to come
+// are the end of Google's day, which for a UK site is the small hours.
+const HOURS_TO_COUNT_A_DAY = 14;
+// A key search that has started, come back or stopped showing counts in
+// the verdict only on this many showings. One or two are chance, and the
+// bar is the same for and against.
+const SHOWINGS_TO_COUNT = 3;
+
 const nf = new Intl.NumberFormat('en-GB');
 const n0 = v => nf.format(Math.round(v || 0));
 const p1 = v => (v == null ? '' : v.toFixed(1));
-const short = (err, len = 160) => String(err?.message || err || '').replace(/\s+/g, ' ').slice(0, len);
+// An error in a few plain words. Older messages in Pulse carry long
+// dashes; they become commas here so nothing new shows one.
+const short = (err, len = 160) => String(err?.message || err || '').replace(/\s*[‒-―]\s*/g, ', ').replace(/\s+/g, ' ').slice(0, len);
 const within = (date, w) => date >= w.start && date <= w.end;
 const dayName = iso => formatDate(iso, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n0(n)} times`);
+const placesText = n => { const size = Math.abs(n).toFixed(1).replace(/\.0$/, ''); return `${size} ${size === '1' ? 'place' : 'places'}`; };
 
 // Clicks, showings and the position weighted by how often each row was shown.
 function roll(rows) {
@@ -47,17 +59,32 @@ function localHour(at) {
   return { date: s.slice(0, 10), hour: Number(s.slice(11, 13)) % 24 };
 }
 
-// A page address without the site in front of it.
-function pathOf(url) {
-  let path = String(url || '').replace(/^https?:\/\/[^/]+/i, '') || '/';
-  try { path = decodeURIComponent(path); } catch { /* keep it as it came */ }
+// One page can reach Google under several addresses: http and https,
+// with and without www. Here they are one page, so an old page seen
+// under a second address is not called new.
+const bareHost = host => String(host || '').toLowerCase().replace(/^www\./, '');
+const urlParts = url => String(url || '').match(/^https?:\/\/([^/?#]+)([^?#]*)(.*)$/i);
+function pageKey(url) {
+  const m = urlParts(url);
+  return m ? `${bareHost(m[1])}${m[2] || '/'}${m[3]}` : String(url || '');
+}
+// What a reader sees: the path, with the host in front only when it is
+// not the site's own (a shop. or blog. address on a domain property).
+function pageLabel(url, site) {
+  const m = urlParts(url);
+  if (!m) return String(url || '');
+  let path = (m[2] || '/') + m[3];
+  try { path = decodeURI(path); } catch { /* keep it as it came */ }
+  if (bareHost(m[1]) !== bareHost(site.domain)) return `${bareHost(m[1])}${path}`;
   return path === '/' ? 'Homepage' : path;
 }
-
-// A site can be watched once it has a Search Console property and key searches.
-export function canWatch(site) {
-  return Boolean(String(site?.gsc_site_url || '').trim()) && keySearchesOf(site).length > 0;
+// Of the addresses in these rows, the one shown most.
+function mostShown(rows) {
+  const by = new Map();
+  for (const r of rows) by.set(r.page, (by.get(r.page) || 0) + (r.impressions || 0));
+  return [...by].sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(String(y[0])))[0]?.[0] || null;
 }
+
 // Something the owner can put right in the site form, as opposed to a
 // read of Google that failed.
 const notReady = message => Object.assign(new Error(message), { status: 409 });
@@ -69,6 +96,20 @@ export function googleDayStart(now) {
   const hour = localHour(now.getTime() - ((hh % 24) * 3600 + mm * 60 + ss) * 1000).hour;
   const name = hour === 0 ? 'midnight' : hour === 12 ? 'midday' : hour < 12 ? `${hour}am` : `${hour - 12}pm`;
   return `${name} to ${name}`;
+}
+
+// How many of a Google day's 24 hours Google has finished counting, by
+// its hourly marker. null when there are no hourly figures to go by.
+// Google writes its own clock offset on every hour it reports, so its
+// midnight for a date is read from the nearest of those.
+function hoursCounted(hours, date) {
+  if (!hours?.rows?.length) return null;
+  const offset = at => (String(at).match(/([+-]\d{2}:\d{2}|Z)$/) || [])[1] || 'Z';
+  const near = hours.rows.findLast(r => String(r.at).slice(0, 10) <= date) || hours.rows[0];
+  const midnight = Date.parse(`${date}T00:00:00${offset(near.at)}`);
+  const done = hours.firstIncompleteHour ? Date.parse(hours.firstIncompleteHour) : Date.parse(hours.rows.at(-1).at) + HOUR;
+  if (Number.isNaN(midnight) || Number.isNaN(done)) return null;
+  return Math.max(0, Math.min(24, (done - midnight) / HOUR));
 }
 
 // Which way one key search moved between two runs of seven days.
@@ -83,18 +124,21 @@ export function googleDayStart(now) {
 // longer searches lower down the page is shown more and averages lower,
 // and that is progress, not a slip. So a disagreement is called neither
 // up nor down: the row says what happened and the verdict leaves it out.
-export function directionOf(a, b) {
+//
+// A search with nothing in the seven days before is "newly showing" only
+// if it had nothing in the weeks before that either (`prior` is its
+// showings in those weeks). Otherwise it is showing again after a gap.
+export function directionOf(a, b, prior = 0) {
   if (!a.shown && !b.shown) return { state: 'none', text: 'Not shown' };
-  if (!b.shown) return { state: 'new', text: 'Newly showing' };
+  if (!b.shown) return prior > 0 ? { state: 'back', text: 'Showing again' } : { state: 'new', text: 'Newly showing' };
   if (!a.shown) return { state: 'gone', text: 'Not shown this week' };
   const places = b.position - a.position;   // positive: it moved up the page
   const moved = a.shown >= 10 && b.shown >= 10 && Math.abs(places) >= 1 ? (places > 0 ? 'up' : 'down') : null;
   const reach = weekChange(a.shown, b.shown)?.kind;
-  const size = Math.abs(places).toFixed(1).replace(/\.0$/, '');
   if (moved && reach && reach !== 'level' && reach !== moved) {
     return { state: 'level', by: 'mixed', places, text: moved === 'down' ? 'Shown more, lower down' : 'Higher up, shown less' };
   }
-  if (moved) return { state: moved, by: 'position', places, text: `${moved === 'up' ? 'Up' : 'Down'} ${size} ${size === '1' ? 'place' : 'places'}` };
+  if (moved) return { state: moved, by: 'position', places, text: `${moved === 'up' ? 'Up' : 'Down'} ${placesText(places)}` };
   if (reach === 'up' || reach === 'down') return { state: reach, by: 'reach', places, text: reach === 'up' ? 'Shown more' : 'Shown less' };
   return { state: 'level', places, text: 'Level' };
 }
@@ -104,9 +148,10 @@ export function directionOf(a, b) {
 function hourly(hours, now, today) {
   if (!hours?.rows?.length) return null;
   const cut = hours.firstIncompleteHour ? Date.parse(hours.firstIncompleteHour) : NaN;
+  const finished = t => Number.isNaN(cut) || t < cut;
   const rows = hours.rows.map(r => {
     const t = Date.parse(r.at);
-    return { ...localHour(t), t, clicks: r.clicks, shown: r.impressions, complete: Number.isNaN(cut) || t < cut };
+    return { ...localHour(t), t, clicks: r.clicks, shown: r.impressions };
   });
   // The last hour Google has finished. A quiet hour can have no row of
   // its own, so this comes from Google's marker when it gives one.
@@ -122,63 +167,84 @@ function hourly(hours, now, today) {
   const keep = list => list.filter(r => r.date > covered);
   // A day is whole once Google has finished its last hour.
   const lastWhole = latest.hour === 23 ? latest.date : addDays(latest.date, -1);
+  // The last 48 hours as one unbroken run, so a quiet hour with no row
+  // of its own still has its place and the chart's days line up.
+  const at = new Map(rows.map(r => [r.t, r])), end = rows.at(-1).t;
+  const strip = [];
+  for (let t = Math.max(rows[0].t, end - 47 * HOUR); t <= end; t += HOUR) {
+    const r = at.get(t), when = localHour(t);
+    strip.push({ date: when.date, label: dayName(when.date), hour: when.hour, clicks: r?.clicks || 0, shown: r?.shown || 0, complete: finished(t) });
+  }
   return {
     latest: { date: latest.date, label: dayName(latest.date), tag: tag(latest.date), hour: latest.hour, to: `${String(latest.hour).padStart(2, '0')}:59` },
     behindHours: Math.max(0, Math.round((now.getTime() - (edge + HOUR)) / HOUR)),
     soFar: latest.hour === 23 ? [] : keep([upTo(latest.date, ''), upTo(addDays(latest.date, -1), 'the day before'), upTo(addDays(latest.date, -7), 'a week before')]),
     wholeDays: keep([whole(lastWhole, ''), whole(addDays(lastWhole, -1), 'the day before'), whole(addDays(lastWhole, -7), 'a week before')]),
-    strip: rows.slice(-48).map(r => ({ date: r.date, label: dayName(r.date), hour: r.hour, clicks: r.clicks, shown: r.shown, complete: r.complete })),
+    strip,
   };
 }
 
 // The verdict, by rule, with reasons a reader can check against the
-// table under it. Two things are weighed. Visibility: each key search
-// that is up or newly showing counts one for, each one down or gone
-// counts one against, and so do showings for searches that do not name
-// the business; two or more either way decides it. Visitors: clicks from
-// Google, up or down by the reports' usual rule. A single showing is
-// never counted as a ranking, and a search that vanished only counts if
-// it was shown at least three times before.
+// table under it. Two things are weighed, each on its own.
+//
+// The key searches: one counts for when it is up, or has started or come
+// back on at least three showings; one counts against when it is down,
+// or has stopped showing after at least three showings the week before.
+// Two or more either way decides it. A row where position and showings
+// disagree counts for neither side.
+//
+// Visitors: clicks from Google, up or down by the reports' usual rule.
+//
+// The page prints this rule, so the two must be changed together.
 export function watchVerdict(w) {
   const ups = [], downs = [], asides = [];
-  const tally = { up: 0, new: 0, level: 0, down: 0, gone: 0, none: 0 };
-  let visibility = 0;
+  const tally = { up: 0, new: 0, back: 0, level: 0, down: 0, gone: 0, none: 0 };
+  const few = 'Too few showings to count yet.';
+  let score = 0;
   for (const k of w.keys) {
     const d = k.direction, a = k.now, b = k.before;
     const name = `"${k.keyword}"${k.exact ? ' (that exact search)' : ''}`;
     tally[d.state]++;
-    if (d.state === 'up' && d.by === 'position') { visibility++; ups.push(`${name} is up ${p1(Math.abs(d.places))} places, to position ${p1(a.position)}.`); }
-    else if (d.state === 'up') { visibility++; ups.push(`${name} was shown ${times(a.shown)}, up from ${n0(b.shown)}, at about position ${n0(a.position)}.`); }
-    else if (d.state === 'down' && d.by === 'position') { visibility--; downs.push(`${name} is down ${p1(Math.abs(d.places))} places, to position ${p1(a.position)}.`); }
-    else if (d.state === 'down') { visibility--; downs.push(`${name} was shown ${times(a.shown)}, down from ${n0(b.shown)}.`); }
-    else if (d.state === 'new' && a.shown >= 2) { visibility++; ups.push(`${name} has started to show: shown ${times(a.shown)}, most recently at position ${n0(k.lastSeen?.position ?? a.position)}.`); }
-    else if (d.state === 'new') asides.push(`${name} was shown once, at position ${n0(a.position)}. One showing is not a ranking yet.`);
-    else if (d.state === 'gone' && b.shown >= 3) { visibility--; downs.push(`${name} was not shown at all. It was shown ${times(b.shown)} in the 7 days before, at position ${p1(b.position)}.`); }
+    if (d.state === 'up' && d.by === 'position') { score++; ups.push(`${name} is up ${placesText(d.places)}, to position ${p1(a.position)}.`); }
+    else if (d.state === 'up') { score++; ups.push(`${name} was shown ${times(a.shown)}, up from ${n0(b.shown)}, at about position ${n0(a.position)}.`); }
+    else if (d.state === 'down' && d.by === 'position') { score--; downs.push(`${name} is down ${placesText(d.places)}, to position ${p1(a.position)}.`); }
+    else if (d.state === 'down') { score--; downs.push(`${name} was shown ${times(a.shown)}, down from ${n0(b.shown)}.`); }
+    else if (d.state === 'new' || d.state === 'back') {
+      const what = `${name} ${d.state === 'new' ? 'has started to show' : 'is showing again after a week of nothing'}: shown ${times(a.shown)}, most recently at position ${n0(k.lastSeen?.position ?? a.position)}.`;
+      if (a.shown >= SHOWINGS_TO_COUNT) { score++; ups.push(what); } else asides.push(`${what} ${few}`);
+    } else if (d.state === 'gone') {
+      const what = `${name} was not shown at all. It was shown ${times(b.shown)} in the 7 days before, at position ${p1(b.position)}.`;
+      if (b.shown >= SHOWINGS_TO_COUNT) { score--; downs.push(what); } else asides.push(`${what} Too few showings to count.`);
+    }
   }
-  const others = `Searches that do not name ${w.site.clientName}: shown ${n0(w.nonBrand.now.shown)} times`;
-  const reach = weekChange(w.nonBrand.now.shown, w.nonBrand.before.shown)?.kind;
-  if (reach === 'up') { visibility++; ups.push(`${others}, up from ${n0(w.nonBrand.before.shown)}.`); }
-  else if (reach === 'down') { visibility--; downs.push(`${others}, down from ${n0(w.nonBrand.before.shown)}.`); }
-
   const t = w.totals, visitors = weekChange(t.now.clicks, t.before.clicks)?.kind || 'level';
   const clicks = `Visitors from Google: ${n0(t.now.clicks)} in the last 7 days`;
   const clickLine = visitors === 'up' ? `${clicks}, up from ${n0(t.before.clicks)}.` : visitors === 'down' ? `${clicks}, down from ${n0(t.before.clicks)}.` : `${clicks}, much the same as the ${n0(t.before.clicks)} before.`;
+  // Showings for searches that do not name the business: worth a line
+  // when they move, but not part of the rule, which is about the key
+  // searches the work is aimed at.
+  const reach = weekChange(w.nonBrand.now.shown, w.nonBrand.before.shown)?.kind;
+  const reachLine = reach === 'up' || reach === 'down' ? `Searches that do not name ${w.site.clientName}: shown ${n0(w.nonBrand.now.shown)} times, ${reach} from ${n0(w.nonBrand.before.shown)}.` : null;
 
-  const seen = visibility >= 2 ? 'up' : visibility <= -2 ? 'down' : 'level';
+  const seen = score >= 2 ? 'up' : score <= -2 ? 'down' : 'level';
   const kind = seen === 'level' ? visitors : visitors === 'level' || visitors === seen ? seen : 'mixed';
   const headline = { up: 'Moving the right way', down: 'Slipping back', mixed: 'Mixed picture', level: 'Holding steady' }[kind];
   const detail = [
     seen === 'up' ? 'The key searches are gaining ground.' : seen === 'down' ? 'The key searches are losing ground.' : 'The key searches are much where they were.',
     visitors === 'up' ? 'Visitors from Google are up.' : visitors === 'down' ? 'Visitors from Google are down.' : 'Visitors from Google are level.',
   ].join(' ');
-  const parts = [[tally.up, 'up'], [tally.new, 'newly showing'], [tally.level, 'level'], [tally.down, 'down'], [tally.gone, 'no longer showing'], [tally.none, 'not shown yet']]
+  const parts = [[tally.up, 'up'], [tally.new, 'newly showing'], [tally.back, 'showing again'], [tally.level, 'level'], [tally.down, 'down'], [tally.gone, 'no longer showing'], [tally.none, 'not showing']]
     .filter(([n]) => n > 0).map(([n, word]) => `${n0(n)} ${word}`);
-  const moved = kind === 'down' ? [...downs, ...ups] : [...ups, ...downs];
-  return {
-    kind, headline, detail, visibility, visitors,
-    tally: `Key searches: ${parts.join(', ')}.`,
-    reasons: [...moved.slice(0, 6), clickLine, ...asides].slice(0, 8),
-  };
+  // The reasons lead with the side the sentence above describes, and the
+  // other side always gets a say: four lines and two, then whatever room
+  // is left. When visitors alone decide the headline, their line is first.
+  const lead = seen === 'down' ? downs : ups, other = seen === 'down' ? ups : downs;
+  const keyLines = [...lead.slice(0, 4), ...other.slice(0, 2), ...lead.slice(4), ...other.slice(2)].slice(0, 6);
+  const unlisted = lead.length + other.length - keyLines.length;
+  const visitorsFirst = seen === 'level' && visitors !== 'level';
+  const reasons = [...(visitorsFirst ? [clickLine] : []), ...keyLines, ...(visitorsFirst ? [] : [clickLine]), ...(reachLine ? [reachLine] : []), ...asides].slice(0, 8);
+  if (unlisted > 0) reasons.push(`${n0(unlisted)} more key ${unlisted === 1 ? 'search' : 'searches'} moved: the table on the page has them all.`);
+  return { kind, headline, detail, score, visitors, tally: `Key searches: ${parts.join(', ')}.`, reasons };
 }
 
 // opts.now and opts.sources exist for tests; a real run reads Search
@@ -193,16 +259,39 @@ export async function gatherGoogleWatch(site, opts = {}) {
   const keySearches = keySearchesOf(site);
   if (!keySearches.length) throw notReady('This site has no key searches yet. Add them in the site form.');
   const isBrand = brandMatcher(site);
-  const cannotRead = err => new Error(`Pulse could not read Search Console for ${url} (${short(err, 120)}). Pulse reads it as ${gscApi.gscAuth().subject}: add that address as a user on the property in Search Console.`);
-  const from = addDays(googleToday, -38);
+  // Only a refusal is answered with "add the address": a timeout or a
+  // busy Google passes by itself.
+  const cannotRead = err => {
+    const why = short(err, 120);
+    const fix = /permission|forbidden|not authori[sz]ed|\b403\b/i.test(why)
+      ? `Pulse reads it as ${gscApi.gscAuth().subject}: add that address as a user on the property in Search Console.`
+      : 'This usually passes by itself: the next read tries again.';
+    return new Error(`Pulse could not read Search Console for ${url} (${why}). ${fix}`);
+  };
+  const from = addDays(googleToday, -45);
   const notes = [];
 
-  let days;
-  try { days = await gsc.fetchDays(url, from, googleToday); } catch (err) { throw cannotRead(err); }
-  // Google's day still running is left out: it would sit in a seven day
-  // total as a nearly empty day and drag the comparison down.
-  const counted = days.rows.filter(r => r.date < googleToday);
-  if (!counted.some(r => r.impressions > 0)) throw notReady('Google has not shown this site in any search in the last five weeks, so there is nothing to watch yet.');
+  const [dayRead, hourRead] = await Promise.allSettled([gsc.fetchDays(url, from, googleToday), gsc.fetchHours(url, addDays(googleToday, -9), googleToday)]);
+  if (dayRead.status === 'rejected') throw cannotRead(dayRead.reason);
+  const days = dayRead.value, hours = hourRead.status === 'fulfilled' ? hourRead.value : null;
+  if (!hours) notes.push(`Google did not give hour by hour figures this time (${short(hourRead.reason, 80)}), so today so far is left out.`);
+
+  // Which days go into the seven day totals. Never Google's day still
+  // running: Google hands it back as a row of noughts. A day that has
+  // ended goes in once Google has finished counting most of its hours;
+  // before that it would sit in the total as a short day and drag the
+  // comparison down, which is how a delay at Google would otherwise read
+  // as a fall. With no hourly figures to go by, a day Google marks as
+  // unfinished is left out only while it is still empty.
+  const ended = days.rows.filter(r => r.date < googleToday);
+  const settled = r => {
+    const done = hoursCounted(hours, r.date);
+    if (done != null) return done >= HOURS_TO_COUNT_A_DAY;
+    return r.impressions > 0 || !days.firstIncompleteDate || r.date < days.firstIncompleteDate;
+  };
+  const counted = ended.slice();
+  while (counted.length && !settled(counted.at(-1))) counted.pop();
+  if (!counted.some(r => r.impressions > 0)) throw notReady('Google has not shown this site in any search in the last six weeks, so there is nothing to watch yet.');
   const last = counted.at(-1).date;
   const win = back => ({ start: addDays(last, -6 - back), end: addDays(last, -back) });
   const windows = { now: win(0), before: win(7), earlier: win(14) };
@@ -215,9 +304,6 @@ export async function gatherGoogleWatch(site, opts = {}) {
       gsc.fetchRows(url, windows.now.start, last, ['query', 'page']),
     ]);
   } catch (err) { throw cannotRead(err); }
-  let hours = null;
-  try { hours = await gsc.fetchHours(url, addDays(googleToday, -9), googleToday); }
-  catch (err) { notes.push(`Google did not give hour by hour figures this time (${short(err, 80)}), so today so far is left out.`); }
 
   const stripDays = Array.from({ length: 14 }, (_, i) => addDays(last, i - 13));
   const totalOf = w => roll(counted.filter(r => within(r.date, w)));
@@ -231,41 +317,56 @@ export async function gatherGoogleWatch(site, opts = {}) {
     const rows = byQuery.filter(mine);
     const of = w => roll(rows.filter(r => within(r.date, w)));
     const a = of(windows.now), b = of(windows.before);
+    const prior = roll(rows.filter(r => r.date < windows.before.start)).shown;
     const lastDate = rows.reduce((d, r) => (r.impressions > 0 && r.date > d ? r.date : d), '');
-    const shownBy = new Map();
-    for (const r of queryPages) if (mine(r)) shownBy.set(r.page, (shownBy.get(r.page) || 0) + (r.impressions || 0));
-    const page = [...shownBy].sort((x, y) => y[1] - x[1])[0]?.[0] || null;
+    // The page Google shows most for it, whichever address it used.
+    const pages = new Map();
+    for (const r of queryPages) {
+      if (!mine(r)) continue;
+      const key = pageKey(r.page), e = pages.get(key) || { shown: 0, rows: [] };
+      e.shown += r.impressions || 0;
+      e.rows.push(r);
+      pages.set(key, e);
+    }
+    const top = [...pages.values()].sort((x, y) => y.shown - x.shown)[0];
+    const pageUrl = top ? mostShown(top.rows) : null;
     return {
       keyword: k.keyword, exact: k.exact,
       now: a, before: b, earlier: of(windows.earlier),
-      direction: directionOf(a, b),
+      direction: directionOf(a, b, prior),
       pageOne: a.position != null && a.position <= 10.5,
       strip: stripDays.map(d => { const x = roll(rows.filter(r => r.date === d)); return { date: d, label: dayName(d), shown: x.shown, clicks: x.clicks, position: x.position }; }),
       lastSeen: lastDate ? { date: lastDate, label: dayName(lastDate), position: roll(rows.filter(r => r.date === lastDate)).position } : null,
-      page: page ? pathOf(page) : null,
+      page: pageUrl ? pageLabel(pageUrl, site) : null,
     };
   });
 
   // Pages and searches Google has only just started to show: first seen
   // in the last seven days, with nothing in the month before. That needs
-  // earlier figures to be there (three weeks of them at the least), or a
-  // property Google has only just begun counting would have everything
-  // called new. Without them the page says it cannot tell yet.
-  const haveHistory = counted[0].date <= addDays(windows.now.start, -21);
-  const firstSeen = (rows, field) => {
-    const first = new Map();
-    for (const r of rows) if (r.impressions > 0 && (!first.has(r[field]) || r.date < first.get(r[field]))) first.set(r[field], r.date);
-    return (haveHistory ? [...first].filter(([, d]) => d >= windows.now.start) : [])
-      .map(([name, d]) => ({ name, first: d, firstLabel: dayName(d), ...roll(rows.filter(r => r[field] === name)) }))
-      .sort((x, y) => y.shown - x.shown || x.name.localeCompare(y.name));
+  // four weeks of earlier figures to be there, or a property Google has
+  // only just begun counting would have everything called new. Without
+  // them the page says it cannot tell yet.
+  const haveHistory = counted[0].date <= addDays(windows.now.start, -28);
+  const firstSeen = (rows, keyOf) => {
+    const seen = new Map();
+    for (const r of rows) {
+      if (!(r.impressions > 0)) continue;
+      const key = keyOf(r), e = seen.get(key) || { key, first: r.date, rows: [] };
+      if (r.date < e.first) e.first = r.date;
+      e.rows.push(r);
+      seen.set(key, e);
+    }
+    return (haveHistory ? [...seen.values()].filter(e => e.first >= windows.now.start) : [])
+      .map(e => ({ ...e, firstLabel: dayName(e.first), ...roll(e.rows) }))
+      .sort((x, y) => y.shown - x.shown || x.key.localeCompare(y.key));
   };
-  const freshPages = firstSeen(byPage, 'page');
+  const lean = r => ({ first: r.first, firstLabel: r.firstLabel, shown: r.shown, clicks: r.clicks, position: r.position });
+  const freshPages = firstSeen(byPage, r => pageKey(r.page));
   // New searches that belong to a key search come first: they are the
   // ones the work is aimed at. The rest are mostly one-offs.
   const familyOf = query => keySearches.find(k => matchesKeySearch(query, k))?.keyword || null;
-  const freshSearches = firstSeen(byQuery, 'query').filter(r => !isBrand(r.name)).map(r => ({ ...r, key: familyOf(r.name) }))
-    .sort((x, y) => Boolean(y.key) - Boolean(x.key) || y.shown - x.shown || x.name.localeCompare(y.name));
-  const lean = r => ({ first: r.first, firstLabel: r.firstLabel, shown: r.shown, clicks: r.clicks, position: r.position });
+  const freshSearches = firstSeen(byQuery, r => r.query).filter(r => !isBrand(r.key)).map(r => ({ ...r, family: familyOf(r.key) }))
+    .sort((x, y) => Boolean(y.family) - Boolean(x.family) || y.shown - x.shown || x.key.localeCompare(y.key));
 
   // The headline numbers, each with the word for how it moved and the
   // number it is set against, so the word can be checked.
@@ -288,7 +389,10 @@ export async function gatherGoogleWatch(site, opts = {}) {
   if (days.firstIncompleteDate && days.firstIncompleteDate <= last) {
     notes.unshift(`Google is still counting ${dayName(days.firstIncompleteDate)}${days.firstIncompleteDate < last ? ' onwards' : ''}, so the last 7 days can still rise a little.`);
   }
-  if (last < addDays(googleToday, -2)) notes.unshift(`Google has no figures for this site after ${dayName(last)} yet.`);
+  const due = addDays(googleToday, -1);
+  if (last < due) {
+    notes.unshift(`Google is running behind: it has not finished counting ${dayName(addDays(last, 1))}${addDays(last, 1) < due ? ' onwards' : ''}, so the last 7 days end on ${dayName(last)} for now.`);
+  }
 
   const data = {
     site: { id: site.id, clientName: site.client_name, domain: site.domain },
@@ -299,8 +403,8 @@ export async function gatherGoogleWatch(site, opts = {}) {
     days: counted.slice(-28).map(r => ({ date: r.date, label: dayName(r.date), clicks: r.clicks, shown: r.impressions, position: r.position, counting: Boolean(days.firstIncompleteDate && r.date >= days.firstIncompleteDate) })),
     hours: hourly(hours, now, today),
     keys,
-    newPages: { known: haveHistory, total: freshPages.length, rows: freshPages.slice(0, 8).map(r => ({ page: pathOf(r.name), ...lean(r) })) },
-    newSearches: { known: haveHistory, total: freshSearches.length, inKeys: freshSearches.filter(r => r.key).length, rows: freshSearches.slice(0, 8).map(r => ({ query: r.name, key: r.key, ...lean(r) })) },
+    newPages: { known: haveHistory, total: freshPages.length, rows: freshPages.slice(0, 8).map(r => { const address = mostShown(r.rows); return { page: pageLabel(address, site), url: address, ...lean(r) }; }) },
+    newSearches: { known: haveHistory, total: freshSearches.length, rows: freshSearches.slice(0, 8).map(r => ({ query: r.key, key: r.family, ...lean(r) })) },
     notes,
   };
   data.verdict = watchVerdict(data);
@@ -338,9 +442,21 @@ export function isWatchDay(now = new Date()) {
 }
 
 // One short email to the owner on weekday mornings, covering every site
-// on the weekly rankings report. Sent once a day at most, whatever calls
-// it, and never to a client: sendAlert only ever writes to the owner.
-export async function sendGoogleWatch({ now = new Date() } = {}) {
+// on the weekly rankings report. It goes through sendAlert, which only
+// ever writes to the owner, and once a day: the log is checked before
+// Google is asked, and one send runs at a time, because a restart's
+// catch-up and a timed run can land in the same seconds and both would
+// pass that check before either had sent.
+//
+// lastTry: false (the 08:00 run) holds the email back if Google could not
+// be read for a site, so the 08:30 run can try the read again. The last
+// try sends whatever it has, saying which site could not be read.
+let sending = null;
+export function sendGoogleWatch(opts = {}) {
+  if (!sending) sending = sendOnce(opts).finally(() => { sending = null; });
+  return sending;
+}
+async function sendOnce({ now = new Date(), lastTry = true } = {}) {
   const day = toISODate(now), key = `google-watch:${day}`;
   let log = {};
   try { log = JSON.parse(getSetting('monitor_alert_log') || '{}'); } catch { /* an unreadable log is an empty one */ }
@@ -348,6 +464,7 @@ export async function sendGoogleWatch({ now = new Date() } = {}) {
   const sites = db.prepare('SELECT * FROM sites WHERE active = 1 ORDER BY client_name COLLATE NOCASE').all().filter(isWeeklyRankings);
   if (!sites.length) return { sent: false, reason: 'no site is on the weekly rankings report' };
   const blocks = [], heads = [];
+  let unread = 0;
   for (const site of sites) {
     const link = `${getAppUrl()}/watch/${site.id}`;
     try {
@@ -355,10 +472,12 @@ export async function sendGoogleWatch({ now = new Date() } = {}) {
       blocks.push(watchEmailText(w, link));
       heads.push(`${site.client_name}, ${w.verdict.headline.toLowerCase()}`);
     } catch (err) {
+      unread++;
       blocks.push(`${String(site.client_name).toUpperCase()}: could not be read this morning\n\n${short(err, 400)}\n\nLive page: ${link}`);
       heads.push(`${site.client_name}, could not be read`);
     }
   }
+  if (unread && !lastTry) return { sent: false, reason: 'Google could not be read for every site; the next run tries again' };
   const { sendAlert } = await import('./monitor.js');
   const subject = `GOOGLE WATCH: ${heads.length === 1 ? heads[0] : `${heads.length} sites, ${formatDate(day, { day: 'numeric', month: 'short' })}`}`;
   const foot = 'Figures are from Google Search Console. Its hourly figures run about six hours behind, and the last day can still rise a little. A position is only recorded when the site was actually shown. This email goes to you only.';

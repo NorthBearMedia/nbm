@@ -126,11 +126,15 @@ export async function sendAlert(key, subject, text, { once = false, now = new Da
   } else {
     await mailer().sendMail({ from: getEmailFrom(), to: getOwnerEmail(), subject, text });
   }
-  log[key] = new Date(now).toISOString();
+  // The log is read again before it is written: another alert may have
+  // gone out while this one was with the mail server, and writing back
+  // the copy read at the top would wipe that alert's entry.
+  const fresh = loadJson('monitor_alert_log');
+  fresh[key] = new Date(now).toISOString();
   // Keep the log small: anything older than 90 days has no bearing on
   // the once a day rule, and once only keys carry their expiry date.
-  for (const [k, v] of Object.entries(log)) if (nowMs - Date.parse(v) > 90 * DAY_MS) delete log[k];
-  setSetting('monitor_alert_log', JSON.stringify(log));
+  for (const [k, v] of Object.entries(fresh)) if (nowMs - Date.parse(v) > 90 * DAY_MS) delete fresh[k];
+  setSetting('monitor_alert_log', JSON.stringify(fresh));
   return { sent: true };
 }
 

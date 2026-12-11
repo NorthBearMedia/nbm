@@ -128,12 +128,15 @@ hours yesterday and a week ago; each key search with its direction, position,
 a 14 day strip and the page Google shows for it; and the pages and searches
 Google has only just started to show. Google publishes hourly figures about six
 hours behind and counts its days on Pacific time, so the page compares only
-finished hours and leaves the day still running out of every 7 day total. A
-read is kept for ten minutes and the page asks again every fifteen. At 08:00 on
-weekdays the owner gets one short plain email covering the sites on the weekly
-rankings report, with the verdict and a link to the page (a second try at
-08:30, and after a restart up to 18:00 if it has not gone). That email goes to
-the owner only, once a day at most, and nothing on the page reaches a client.
+finished hours, leaves the day still running out of every 7 day total, and
+takes in a day that has ended only once Google has counted most of its hours,
+so a delay at Google is not read as a fall. A read is kept for ten minutes and
+the page asks again every fifteen. At 08:00 on weekdays the owner gets one
+short plain email covering the sites on the weekly rankings report, with the
+verdict and a link to the page. If Google cannot be read or the email cannot be
+sent at 08:00 there is a second try at 08:30, and a restart sends it up to
+18:00 if it has not gone. That email goes to the owner only and once a day, and
+nothing on the page reaches a client.
 
 **A way in for the owner's AI assistant.** The assistant has no console
 password. To change a site's weekly notes, report emails or key searches it
