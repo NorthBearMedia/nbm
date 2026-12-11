@@ -4,10 +4,11 @@
 // Two modes:
 //
 // STAGING (default) — the source under sites/williscooper/ is a faithful
-// clone of the LIVE site, so it still carries the live Google Analytics +
-// Fathom tags and robots=index. Serving that verbatim on a public staging
-// URL would pump test traffic into the live analytics and let search engines
-// index a duplicate. Staging mode emits a copy with those neutralised.
+// clone of the LIVE site, so it still carries the live Google Analytics,
+// Fathom and Microsoft Clarity tags and robots=index. Serving that verbatim
+// on a public staging URL would pump test traffic into the live analytics
+// and let search engines index a duplicate. Staging mode emits a copy with
+// those neutralised.
 //
 // PRODUCTION (--production) — for deploying to williscooper.com itself:
 // pages are copied verbatim (analytics on, indexable, robots.txt/sitemap/
@@ -35,7 +36,7 @@ for (const f of flags) {
 const PRODUCTION = flags.includes('--production');
 
 const NOINDEX = !PRODUCTION;           // replace robots meta with noindex,nofollow
-const DISABLE_ANALYTICS = !PRODUCTION; // strip the live GA + Fathom tags
+const DISABLE_ANALYTICS = !PRODUCTION; // strip the live GA, Fathom + Clarity tags
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 const OUT = positional[0] || join(SRC, '..', PRODUCTION ? 'williscooper-live-build' : 'williscooper-staging-build');
@@ -70,7 +71,7 @@ function walk(dir) {
 
 function transformHtml(html) {
   let out = html;
-  let robots = false, ga = false, fathom = false;
+  let robots = false, ga = false, fathom = false, clarity = false;
 
   if (NOINDEX) {
     // Strip every robots meta (any attribute order), then inject exactly one
@@ -88,9 +89,23 @@ function transformHtml(html) {
     // Fathom loader.
     out = out.replace(/<script\b[^>]*usefathom\.com[^>]*>\s*<\/script>/g,
       () => { fathom = true; return ''; });
+    // Microsoft Clarity. On the live pages it is a marker comment, then two
+    // tags: an inline stub that sets up window.clarity (the loader throws
+    // without it), then the loader from clarity.ms. Each pattern also takes
+    // the line break in front of it, so nothing of the block is left behind.
+    out = out.replace(/(?:\r?\n)?<!--[^>]*Microsoft Clarity[^>]*-->/g, '');
+    out = out.replace(/(?:\r?\n)?<script\b[^>]*>\s*window\.clarity\s*=[\s\S]*?<\/script>/g,
+      () => { clarity = true; return ''; });
+    out = out.replace(/(?:\r?\n)?<script\b[^>]*\bclarity\.ms[^>]*>\s*<\/script>/g,
+      () => { clarity = true; return ''; });
+    // Resource hints (rel="preconnect" and the like) that point at any of the
+    // three. With the tags gone they do nothing useful, yet they would still
+    // make a staging visitor's browser open a connection to the analytics
+    // host. They also trip the leftover check below.
+    out = out.replace(/<link\b[^>]*\bhref="[^"]*(?:googletagmanager\.com|usefathom\.com|clarity\.ms)[^"]*"[^>]*>/gi, '');
   }
 
-  return { out, robots, ga, fathom };
+  return { out, robots, ga, fathom, clarity };
 }
 
 // Start clean so removed source files don't linger in a re-run — but OUT is
@@ -114,7 +129,7 @@ if (existsSync(OUT_ABS)) {
 rmSync(OUT_ABS, { recursive: true, force: true });
 mkdirSync(OUT_ABS, { recursive: true });
 
-let htmlCount = 0, gaStripped = 0, fathomStripped = 0, noindexSet = 0, assetCount = 0;
+let htmlCount = 0, gaStripped = 0, fathomStripped = 0, clarityStripped = 0, noindexSet = 0, assetCount = 0;
 
 let droppedFiles = 0, robotsRewritten = 0;
 const failedPages = [];
@@ -130,17 +145,18 @@ for (const abs of walk(SRC)) {
     writeFileSync(dest, STAGING_ROBOTS);
     robotsRewritten++;
   } else if (abs.endsWith('.html')) {
-    const { out, robots, ga, fathom } = transformHtml(readFileSync(abs, 'utf8'));
+    const { out, robots, ga, fathom, clarity } = transformHtml(readFileSync(abs, 'utf8'));
     writeFileSync(dest, out);
     htmlCount++;
     if (robots) noindexSet++;
     if (ga) gaStripped++;
     if (fathom) fathomStripped++;
+    if (clarity) clarityStripped++;
     // Enforce the staging invariants per page — a transform regex that
     // stopped matching (e.g. a future builder re-export changes markup)
     // must fail the build, not silently ship an unsafe page.
     if (NOINDEX && !robots) failedPages.push(`${rel}: noindex meta was not injected`);
-    if (DISABLE_ANALYTICS && /googletagmanager|usefathom/i.test(out)) failedPages.push(`${rel}: analytics still present after strip`);
+    if (DISABLE_ANALYTICS && /googletagmanager|usefathom|clarity\.ms/i.test(out)) failedPages.push(`${rel}: analytics still present after strip`);
   } else {
     copyFileSync(abs, dest);
     assetCount++;
@@ -152,6 +168,7 @@ console.log(`  HTML pages processed : ${htmlCount}`);
 console.log(`  noindex applied      : ${noindexSet}`);
 console.log(`  GA tags removed      : ${gaStripped}`);
 console.log(`  Fathom tags removed  : ${fathomStripped}`);
+console.log(`  Clarity tags removed : ${clarityStripped}`);
 console.log(`  robots.txt rewritten : ${robotsRewritten}`);
 console.log(`  sitemap/llms dropped : ${droppedFiles}`);
 console.log(`  assets copied        : ${assetCount}`);

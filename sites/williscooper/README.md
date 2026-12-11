@@ -5,9 +5,9 @@ Chartered Accountants, Belper), cloned from the live Hostinger Website Builder
 site and converted into plain, hand-editable HTML.
 
 All CSS, fonts and images are stored locally under `assets/`, so the site
-renders offline with **no calls back to the Hostinger builder CDN**. The two
-analytics tags (Google Analytics + Fathom) are deliberately kept exactly as on
-the live site, so they still call out to Google/Fathom when the page is served
+renders offline with **no calls back to the Hostinger builder CDN**. The three
+analytics tags (Google Analytics, Fathom and Microsoft Clarity) are deliberately
+kept exactly as on the live site, so they still call out when the page is served
 online — see "Analytics" below.
 
 ## Preview it
@@ -92,6 +92,14 @@ continues to work unchanged when you redeploy:
   plus the standard inline `gtag('js', …)` / `gtag('config', 'G-3P870GR1ZQ')` snippet.
 - **Fathom Analytics** — `data-site="GATBBBHW"`. In each page `<body>`:
   `<script src="https://cdn.usefathom.com/script.js" data-site="GATBBBHW" defer>`.
+- **Microsoft Clarity**: project `xic1wrwsm4`, added to the live site on
+  3 December 2026. In each page `<head>`, directly after the GA loader, on every
+  page except `404.html` (which carries no tracking): a marker comment, a
+  one-line inline script that sets up `window.clarity`, then
+  `<script async src="https://www.clarity.ms/tag/xic1wrwsm4">`. Keep both tags,
+  with the inline one first. Without it the Clarity tag throws an error and
+  never starts. `new-post.py` copies them from its template post, and the
+  staging build strips them along with the other two.
 
 These are the only scripts that intentionally call external hosts. To change the
 tracking IDs or remove analytics, edit those tags (they're plain `<script>` tags,

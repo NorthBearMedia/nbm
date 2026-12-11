@@ -93,7 +93,8 @@ this.
 
 - `https://williscooper.com/` and `https://www.williscooper.com/` load with a
   valid certificate, styling intact.
-- View source: GA (`G-3P870GR1ZQ`) and Fathom (`GATBBBHW`) scripts present;
+- View source: GA (`G-3P870GR1ZQ`), Fathom (`GATBBBHW`) and Microsoft Clarity
+  (`xic1wrwsm4`) scripts present;
   `robots` meta says `index, follow`.
 - `/robots.txt` and `/sitemap.xml` serve.
 - GA4 realtime shows the visit (property 544325864).
@@ -115,6 +116,18 @@ workflow (type `deploy-live`). The workflow validates the secrets, builds
 first (`workflow_dispatch` only appears for workflows on the default branch).
 It leaves a public-but-harmless `.ftp-deploy-sync-state.json` manifest in the
 docroot (file list + hashes — all public content anyway).
+
+**Source last brought in line with the live site: 11 December 2026**, by
+downloading every page and linked asset over HTTPS. Nothing was deployed. Two
+things cannot be checked that way, so check both before any deploy that
+replaces the docroot:
+
+- `.htaccess` cannot be fetched over HTTPS. The copy here is the live file as
+  it stood on 26 November 2026, just before a redirect from `/mileage-rate-` to
+  `/mileage-rate-increase-2026` was added on the server. Download the live file
+  and commit it first, or that redirect is lost.
+- Files on the server that no page links to cannot be found by crawling. List
+  the docroot and compare it with this folder.
 
 ## Email template for the IT team
 
