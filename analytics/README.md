@@ -138,6 +138,26 @@ sent at 08:00 there is a second try at 08:30, and a restart sends it up to
 18:00 if it has not gone. That email goes to the owner only and once a day, and
 nothing on the page reaches a client.
 
+**True ranks.** Search Console only records a position when a site was
+actually shown, so it cannot tell 45th from nowhere. With a Bright Data API key
+saved in Settings (`brightdata_api_key`, or `BRIGHTDATA_API_KEY` in the
+environment), Pulse looks up each key search of each site on the weekly
+rankings report on Google UK once a day at 06:40, down to 100th, and keeps the
+answer in `rank_checks` (`lib/rank-check.js`). The Google watch page then has a
+True rank column, a search Search Console never shows says where the site
+really is, and the morning email lists the ranks. One search comes back as one
+record, which is one Bright Data credit, and the free allowance is 5,000 a
+month. But Bright Data does not stop an account that runs past it, so Pulse
+keeps its own limits in credits: 60 a day and 1,500 a month, counted before
+each search is sent. If an answer ever holds more than one record, whether or
+not Pulse can read it, the extra ones are counted too and the run stops and
+says so. Saving the key starts the first check and emails the owner the
+results; **Remove key** in Settings switches it off, at the next search if a
+check is running and even if the key is set in the environment; without a key
+nothing is looked up and nothing else changes.
+The page also flags an early sign: a key search that has sat 2 places or more
+from its usual place on each of the last 2 days.
+
 **A way in for the owner's AI assistant.** The assistant has no console
 password. To change a site's weekly notes, report emails or key searches it
 asks for a one-time code (`POST /api/assistant/code`), which Pulse emails to
