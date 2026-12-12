@@ -85,8 +85,15 @@ export function getPagespeedKey() {
 }
 // Bright Data API key for the daily rank check (lib/rank-check.js).
 // Optional: without one no rank is looked up and nothing else changes.
+// "Remove key" in Settings switches the check off even when the key is
+// set in the environment; saving a key in Settings switches it on again.
 export function getRankKey() {
-  return pick('brightdata_api_key', process.env.BRIGHTDATA_API_KEY || '');
+  if (getSetting('rank_check_off') === 'true') return '';
+  return String(pick('brightdata_api_key', process.env.BRIGHTDATA_API_KEY || '') || '').trim();
+}
+export function removeRankKey() {
+  setSetting('brightdata_api_key', '');
+  setSetting('rank_check_off', 'true');
 }
 export function getInsightsModel() {
   return pick('insights_model', 'claude-opus-4-8');
@@ -120,6 +127,7 @@ export function saveSettings(body) {
     // A blank secret field in the form means "keep the saved one".
     if (KEEP_IF_BLANK.has(key) && value === '') continue;
     setSetting(key, value);
+    if (key === 'brightdata_api_key') setSetting('rank_check_off', 'false');
   }
 }
 

@@ -172,6 +172,9 @@ addColumnIfMissing('reports', 'client_email', "TEXT DEFAULT ''");
 // "What we did this week", written by the owner for a site on the weekly
 // rankings report: one item per line, printed as written.
 addColumnIfMissing('sites', 'weekly_notes', "TEXT DEFAULT ''");
+// The ticket column is in the table's definition above; this adds it to a
+// rank_checks table made before the column existed.
+addColumnIfMissing('rank_checks', 'ticket', 'TEXT');
 
 export function newDashboardToken() {
   return randomBytes(24).toString('hex');

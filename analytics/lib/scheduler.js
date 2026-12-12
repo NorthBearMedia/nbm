@@ -151,19 +151,23 @@ export function startScheduler() {
   // sends whatever it then has. A restart later in the working day sends
   // it if it has not gone yet. Once it has gone, nothing sends it again
   // that day.
-  const googleWatch = async ({ catchUp = false, lastTry = true } = {}) => {
-    const { sendGoogleWatch, isWatchDay } = await import('./google-watch.js');
-    return catchUp && !isWatchDay() ? { sent: false, reason: 'outside weekday working hours' } : sendGoogleWatch({ lastTry });
+  const googleWatch = async ({ lastTry = true } = {}) => {
+    const { sendGoogleWatch } = await import('./google-watch.js');
+    return sendGoogleWatch({ lastTry });
   };
   cron.schedule('0 8 * * 1-5', () => googleWatch({ lastTry: false }).catch(e => console.error('[google-watch]', e.message)), { timezone: config.timezone, noOverlap: true });
   cron.schedule('30 8 * * 1-5', () => googleWatch().catch(e => console.error('[google-watch]', e.message)), { timezone: config.timezone, noOverlap: true });
   // After a restart: whatever ranks today is still missing are looked up
   // first, so that if the email is still to go it carries them. The email
-  // does not wait more than twenty minutes for them.
+  // does not wait more than twenty minutes for them, and whether it is
+  // due is settled before the wait, so a restart at ten to six still
+  // sends it.
   setTimeout(async () => {
+    const { isWatchDay } = await import('./google-watch.js');
+    const due = isWatchDay();
     const ranks = rankChecks().catch(e => console.error('[rank-check]', e.message));
     await Promise.race([ranks, new Promise(r => setTimeout(r, 20 * 60_000))]);
-    googleWatch({ catchUp: true }).catch(e => console.error('[google-watch]', e.message));
+    if (due) googleWatch().catch(e => console.error('[google-watch]', e.message));
   }, 120_000);
   setTimeout(() => runRound().catch(e => console.error('[monitor]', e.message)), 20_000);
   setTimeout(() => runDailyChecks().catch(e => console.error('[monitor-daily]', e.message)), 90_000);

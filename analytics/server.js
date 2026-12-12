@@ -7,7 +7,7 @@ import { existsSync } from 'fs';
 
 import { config } from './config.js';
 import db, { newDashboardToken, setSetting, getSetting, freshDatabase } from './database.js';
-import { setupStatus, saveSettings, saveGoogleServiceAccount, getAppUrl, getEmailBcc, getSmtp, getEmailFrom, getOwnerEmail } from './lib/runtime-config.js';
+import { setupStatus, saveSettings, saveGoogleServiceAccount, getAppUrl, getEmailBcc, getSmtp, getEmailFrom, getOwnerEmail, getRankKey, removeRankKey } from './lib/runtime-config.js';
 import { startScheduler, syncAllClarity } from './lib/scheduler.js';
 import { runReport, previewReportPdf, reportForSendLink, releaseBySendLink } from './lib/reporter.js';
 import { gatherReportData } from './lib/report-data.js';
@@ -260,7 +260,7 @@ app.post('/api/rank-check/run', requireAdmin, (req, res) => {
 // key. A blank box in Settings means "keep the saved key", as it does for
 // every other key, so this has its own button.
 app.delete('/api/rank-check/key', requireAdmin, (req, res) => {
-  setSetting('brightdata_api_key', '');
+  removeRankKey();
   res.json({ ok: true, ...setupStatus() });
 });
 
@@ -790,7 +790,7 @@ const watchReads = new Map();
 function watchFor(site, fresh) {
   // The stamp changes whenever a rank check lands, so new ranks show on
   // the next load whoever started the check.
-  const sig = [site.gsc_site_url, site.target_keywords, site.client_name, site.domain, site.report_frequency, site.active, getSetting('rank_stamp') || '', getSetting('brightdata_api_key') ? 'key' : ''].join('|');
+  const sig = [site.gsc_site_url, site.target_keywords, site.client_name, site.domain, site.report_frequency, site.active, getSetting('rank_stamp') || '', getRankKey() ? 'key' : ''].join('|');
   const held = watchReads.get(site.id);
   if (held && held.sig === sig && Date.now() - held.at < (fresh ? 60_000 : 10 * 60_000)) return held.data;
   const data = gatherGoogleWatch(site);

@@ -155,14 +155,15 @@ export function directionOf(a, b, prior = 0) {
 //     each must be two places or more away, the same way;
 //   - what they are measured against is the middle value (the median) of
 //     the five days before, which one odd day cannot move, and at least
-//     three of those days must have five showings.
+//     four of those days must have five showings, or the "usual" place
+//     would rest on too little.
 // `days` is the search's last seven counted days, oldest first, each
 // { shown, position }. It is a prompt to look, not part of the verdict.
 export function earlySign(days) {
   if (!Array.isArray(days) || days.length < 7) return null;
   const enough = d => d && d.shown >= 5 && d.position != null;
   const lastTwo = days.slice(-2), before = days.slice(-7, -2).filter(enough).map(d => d.position).sort((a, b) => a - b);
-  if (!lastTwo.every(enough) || before.length < 3) return null;
+  if (!lastTwo.every(enough) || before.length < 4) return null;
   const usual = before.length % 2 ? before[(before.length - 1) / 2] : (before[before.length / 2 - 1] + before[before.length / 2]) / 2;
   const gaps = lastTwo.map(d => usual - d.position);   // positive: higher up than usual
   const kind = gaps.every(g => g >= 2) ? 'up' : gaps.every(g => g <= -2) ? 'down' : null;

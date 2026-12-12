@@ -73,19 +73,26 @@ function target(u) {
 export function organicResults(body) {
   const records = Array.isArray(body) ? body : body && typeof body === 'object' ? (Array.isArray(body.data) ? body.data : [body]) : [];
   const web = u => typeof u === 'string' && /^https?:\/\//i.test(u);
-  const isGoogle = u => /^https?:\/\/([^/]+\.)?google\.[a-z.]+(\/|$)/i.test(u);
+  // Google's own search and redirect pages are never a result. Its other
+  // sites (support, play, maps, a site built on sites.google.com) can be,
+  // and count like any other.
+  // (google.com, google.co.uk, google.com.au and the like: a site that
+  // only starts with the word, such as google.github.io, is not Google's
+  // search.)
+  const isSearchPage = u => /^https?:\/\/(?:www\.)?google\.(?:[a-z]{2,3}|com?\.[a-z]{2})(?:\/(?:search|url|webhp)?)?(?:[?#].*)?$/i.test(u);
+  const yes = v => v === true || v === 1 || /^(?:true|1|yes)$/i.test(String(v));
   const found = [];
   const take = (r, flat, mixed) => {
     if (!r || typeof r !== 'object') return;
     // A list called "results" can mix adverts in with the ordinary
     // results, each marked by type. A list called "organic" cannot.
     if (mixed && r.type != null && String(r.type).toLowerCase() !== 'organic') return;
-    if (r.is_ad || r.sponsored || r.ad === true) return;
-    // In a flat row `url` is the search page that was asked for, so only
-    // `link` is trusted there unless the address is plainly not Google's.
-    const given = web(r.link) ? r.link : web(r.url) && !(flat && isGoogle(r.url)) ? r.url : web(r.href) ? r.href : null;
+    if (yes(r.is_ad) || yes(r.sponsored) || yes(r.ad)) return;
+    // In a flat row `url` is the search page that was asked for, so
+    // `link` is preferred and a search page is never taken as a result.
+    const given = web(r.link) ? r.link : web(r.url) && !(flat && isSearchPage(r.url)) ? r.url : web(r.href) ? r.href : null;
     const u = given ? target(given) : null;
-    if (!u || isGoogle(u)) return;
+    if (!u || isSearchPage(u)) return;
     const rank = Number(r.rank ?? r.position ?? r.rank_absolute);
     found.push({ url: u, rank: Number.isFinite(rank) && rank > 0 ? rank : null });
   };
@@ -139,14 +146,25 @@ export function placeOf(urls, domain) {
 // earlier try, no new search is asked for: the old one is collected.
 // Returns { urls, records }: records is how many records the answer held,
 // because that, not the number of searches, is what Bright Data bills.
+// An error carries what the run needs to know: `records` when an answer
+// came but could not be read, `ticket` when the search can still be
+// collected later, `dead` when it cannot, `refused` when every search
+// would fail the same way.
 export async function lookup(keyword, { key = getRankKey(), ticket = null, fetchImpl = fetch, wait = ms => new Promise(r => setTimeout(r, ms)), waitMs = WAIT_MS } = {}) {
+  key = String(key || '').trim();
   if (!key) throw new Error('No Bright Data key is saved in Settings.');
+  // A key with a space or a line break in it was pasted wrongly. It is
+  // refused here, unsent and unquoted.
+  if (/\s/.test(key)) throw Object.assign(new Error('The saved Bright Data key has a space or a line break in it. Remove it in Settings and paste the key again.'), { refused: true });
+  const collecting = Boolean(ticket);
   const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
   // Whatever Bright Data or the network says back is quoted in messages
-  // the owner reads, so the key (or the start of it) is struck out first
-  // in case it is ever echoed.
+  // the owner reads, so the key (or the start of it) is struck out of it
+  // in case it is ever echoed: once as it came, and again once tidied.
   const start = key.length >= 12 ? new RegExp(`${key.slice(0, 8).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[A-Za-z0-9_.-]*`, 'g') : null;
-  const safe = (v, len) => { const t = short(v, 2000).split(key).join('(key)'); return (start ? t.replace(start, '(key)') : t).slice(0, len); };
+  const strike = t => { const out = String(t).split(key).join('(key)'); return start ? out.replace(start, '(key)') : out; };
+  const words = v => { const said = v?.message ?? v ?? ''; return typeof said === 'object' ? JSON.stringify(said) : String(said); };
+  const safe = (v, len) => strike(short(strike(words(v)), 2000)).slice(0, len);
   const call = async (url, init = {}) => {
     let res, text;
     try { res = await fetchImpl(url, { ...init, headers, signal: AbortSignal.timeout(120_000) }); }
@@ -173,26 +191,48 @@ export async function lookup(keyword, { key = getRankKey(), ticket = null, fetch
     }
   }
   if (ticket && !(got && got.status === 200 && organicResults(got.body).length)) {
+    // A ticket Bright Data no longer knows is dead: the search has to be
+    // asked for again. Any other fault while collecting (the network, a
+    // busy server, a refused key) says nothing about the search itself,
+    // so the ticket is handed back and the next run collects the same
+    // search without paying for it twice.
+    const collect = async url => {
+      try { return await call(url); }
+      catch (err) { throw Object.assign(err, err.status === 404 || err.status === 410 ? { dead: true } : { ticket }); }
+    };
+    const notYet = () => Object.assign(new Error(collecting ? 'Bright Data has still not finished this search.' : `Bright Data had not finished the search after ${Math.round(waitMs / 60_000)} ${Math.round(waitMs / 60_000) === 1 ? 'minute' : 'minutes'}.`), { ticket });
     const until = Date.now() + waitMs;
     for (;;) {
       await wait(5000);
-      const p = await call(`${API}/progress/${encodeURIComponent(ticket)}`);
+      const p = await collect(`${API}/progress/${encodeURIComponent(ticket)}`);
       const state = String(p.body?.status || '').toLowerCase();
       if (state === 'ready') break;
-      if (state === 'failed' || state === 'canceled' || state === 'cancelled') throw new Error(`Bright Data could not finish the search (${safe(p.body?.error_message || state, 120)}).`);
-      // Still running when time is up: the ticket is handed back so the
-      // next run can collect this search and not pay for it again.
-      if (Date.now() > until) throw Object.assign(new Error(`Bright Data had not finished the search after ${Math.round(waitMs / 60_000)} minutes.`), { ticket });
+      if (state === 'failed' || state === 'canceled' || state === 'cancelled') throw Object.assign(new Error(`Bright Data could not finish the search (${safe(p.body?.error_message || state, 120)}).`), { dead: true });
+      // Still running when time is up: the ticket is handed back.
+      if (Date.now() > until) throw notYet();
     }
-    got = await call(`${API}/snapshot/${encodeURIComponent(ticket)}?format=json`);
+    got = await collect(`${API}/snapshot/${encodeURIComponent(ticket)}?format=json`);
+    // "Not ready yet" on the download itself is the same thing.
+    if (got.status === 202) throw notYet();
   }
-  const first = Array.isArray(got.body) ? got.body[0] : got.body;
+  const list = Array.isArray(got.body) ? got.body : Array.isArray(got.body?.data) ? got.body.data : null;
+  const first = list ? list[0] : got.body;
   const urls = organicResults(got.body);
+  // How many records came back is what Bright Data bills, whether or not
+  // Pulse could read them, so it goes on the error as well.
+  const records = list ? Math.max(1, list.length) : 1;
   if (!urls.length) {
     const said = first && typeof first === 'object' ? first.error || first.error_message || first.warning : null;
-    throw Object.assign(new Error(said ? `Bright Data could not read Google's results for this search (${safe(said, 140)}).` : `Bright Data answered, but not in a form Pulse knows (${safe(shapeOf(got.body), 600)}).`), { shape: shapeOf(got.body) });
+    // A list of results that is there but empty is a search that failed
+    // (Google always has something for these searches). Only an answer
+    // with no such list at all is in a form Pulse does not know.
+    const hasList = Boolean(first) && typeof first === 'object' && [first.organic, first.organic_results, first.results].some(Array.isArray);
+    const why = said ? `Bright Data could not read Google's results for this search (${safe(said, 140)}).`
+      : hasList ? 'Bright Data came back with an empty list of results for this search.'
+      : `Bright Data answered, but not in a form Pulse knows (${safe(shapeOf(got.body), 600)}).`;
+    throw Object.assign(new Error(why), { shape: shapeOf(got.body), records, unknown: !said && !hasList });
   }
-  return { urls, records: Array.isArray(got.body) ? got.body.length : 1 };
+  return { urls, records };
 }
 
 // ---------- the count of credits ----------
@@ -283,6 +323,10 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
       const id = `${site.id}|${keyword}`;
       if (done.has(id)) { summary.skipped++; continue; }
       if (stop) { summary.skipped++; continue; }
+      // The key is read afresh for each search, so Remove key stops a run
+      // that is already going, before anything more is counted or sent.
+      const keyNow = getRankKey();
+      if (!keyNow) { stop = 'off'; summary.skipped++; continue; }
       // A search still running when the last try gave up is collected
       // with its ticket, which costs nothing. Anything else is a new
       // search, counted before it is sent.
@@ -292,26 +336,33 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
         countCredits(day);
       }
       const row = { site_id: site.id, keyword, checked_on: day, position: null, depth: 0, url: null, status: 'ok', error: null, ticket: null };
+      // More than one record for one search means Bright Data is billing
+      // more than one credit for it. They are all counted, and the run
+      // stops: the limits were set for one credit a search.
+      const bill = records => { if (records > 1) { countCredits(day, records - 1); heavy = Math.max(heavy, records); stop = 'records'; } };
       try {
-        // A search being collected has already had its ten minutes: one
-        // more minute is enough to see whether it is ready now.
-        const got = await lookupImpl(keyword, ticket ? { key, ticket, waitMs: 60_000 } : { key });
+        // A search being collected has had its ten minutes: one more is
+        // enough to see whether it is ready now.
+        const got = await lookupImpl(keyword, ticket ? { key: keyNow, ticket, waitMs: 60_000 } : { key: keyNow });
         const urls = Array.isArray(got) ? got : got.urls, records = Array.isArray(got) ? 1 : got.records || 1;
         Object.assign(row, placeOf(urls, site.domain), { depth: urls.length });
         summary.checked++;
-        // More than one record for one search means Bright Data is
-        // billing more than one credit for it. Count them, and stop: the
-        // limits were set for one credit a search.
-        if (records > 1) { countCredits(day, records - 1); heavy = Math.max(heavy, records); stop = 'records'; }
+        bill(records);
       } catch (err) {
-        // A ticket that is still running is kept for the next run. One
-        // that could not be collected is dropped, so the next run asks
-        // for the search afresh.
+        // A ticket that can still be collected is kept for the next run.
+        // One Bright Data has given up on is dropped, and the next run
+        // asks for the search afresh.
         Object.assign(row, { status: 'failed', error: short(err, 300), ticket: err?.ticket ? String(err.ticket).slice(0, 120) : null });
         lastError = row.error; summary.failed++;
+        // An answer Pulse could not read was still billed, by the record.
+        bill(err?.records || 1);
         // A refused key or an empty account will fail every search the
-        // same way: stop here and do not spend the day's credits on it.
-        if (err?.refused) stop = 'refused';
+        // same way, and so will an answer in a form Pulse does not know:
+        // stop here and do not spend the day's credits finding out again.
+        if (!stop && err?.refused) stop = 'refused';
+        // (If other searches have come back today, the form is known and
+        // this one search is the odd one: the rest still go ahead.)
+        if (!stop && err?.unknown && !summary.checked && !done.size) stop = 'unknown';
       }
       upsert.run(row);
     }
@@ -326,12 +377,12 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
     try { sent = JSON.parse(getSetting('rank_first_sent') || '{}') || {}; } catch { sent = {}; }
     if (okToday.length && !sent[site.id]) {
       const lines = okToday.map(r => `- ${r.keyword}: ${rankText(r)}${r.url ? `, ${r.url.replace(/^https?:\/\/[^/]+/i, '') || '/'}` : ''}`);
-      const waiting = keywords.length - okToday.length;
+      const waiting = keywords.length - okToday.length, counted = usage()[day] || 0;
       await mail(`rank-first:${site.id}:${day}`, `RANK CHECK: first results for ${site.client_name}`, [
         `Where ${site.domain} sits in Google UK's results today, for each key search (the top 100, as a desktop sees it with no town set):`, '', ...lines,
         ...(waiting > 0 ? ['', `${waiting} more ${waiting === 1 ? 'search has' : 'searches have'} not come back yet and will follow on the page.`] : []), '',
         `These are now on the Google watch page, and are checked once a day: ${link}`, '',
-        `One check to make on Bright Data's Billing page: it should show about ${okToday.length} free credits used today, one for each search. If it shows many more, tell me and switch the check off with Remove key in Pulse's Settings.`, '',
+        `One check to make on Bright Data's Billing page: Pulse has counted ${counted} ${counted === 1 ? 'credit' : 'credits'} today, one for each search it sent. If Bright Data shows many more than that, switch the check off with Remove key in Pulse's Settings and say so.`, '',
         'This email goes to you only.',
       ].join('\n'), { now }).then(r => { if (r?.sent) setSetting('rank_first_sent', JSON.stringify({ ...sent, [site.id]: day })); })
         .catch(e => console.error('[rank-check] first results email failed:', short(e)));
@@ -366,6 +417,8 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
       summary.stopped, '', `${checkedToday} ${checkedToday === 1 ? 'search has' : 'searches have'} been checked today and ${left} ${left === 1 ? 'is' : 'are'} still to do. The limit is there so the free Bright Data allowance can never be overrun.`, '',
       'If more sites have gone on the weekly rankings report, the limit in lib/rank-check.js may need raising.', '', foot,
     ].join('\n'), { once: monthly, now }).catch(e => console.error('[rank-check] limit email failed:', short(e)));
+  } else if (stop === 'off') {
+    summary.stopped = 'The Bright Data key was removed while the check was running, so it stopped.';
   } else {
     summary.stopped = summary.sites.map(s => s.lastError).filter(Boolean).at(-1) || 'Bright Data refused the request.';
   }

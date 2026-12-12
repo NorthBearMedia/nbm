@@ -401,8 +401,8 @@ function showSettingsModal() {
   if ($('#rankOffBtn')) $('#rankOffBtn').onclick = async () => {
     if (!confirm('Remove the Bright Data key? No more ranks will be looked up until a key is saved again. The ranks already found stay on the page.')) return;
     try {
-      await api('/api/rank-check/key', { method: 'DELETE' });
-      toast('Key removed. The rank check is off.', 'ok', 8000);
+      const r = await api('/api/rank-check/key', { method: 'DELETE' });
+      toast(r.settings && r.settings.rank_key_set ? 'The key could not be removed. Tell whoever looks after Pulse.' : 'Key removed. The rank check is off.', r.settings && r.settings.rank_key_set ? 'err' : 'ok', 8000);
       closeModal();
       await refreshSetup();
     } catch (err) { toast(err.message, 'err', 8000); }
