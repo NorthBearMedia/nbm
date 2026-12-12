@@ -47,9 +47,11 @@ export function organicResults(body) {
   const web = u => typeof u === 'string' && /^https?:\/\//i.test(u);
   const isGoogle = u => /^https?:\/\/([^/]+\.)?google\.[a-z.]+(\/|$)/i.test(u);
   const found = [];
-  const take = (r, flat) => {
+  const take = (r, flat, mixed) => {
     if (!r || typeof r !== 'object') return;
-    if (r.type != null && String(r.type).toLowerCase() !== 'organic') return;
+    // A list called "results" can mix adverts in with the ordinary
+    // results, each marked by type. A list called "organic" cannot.
+    if (mixed && r.type != null && String(r.type).toLowerCase() !== 'organic') return;
     // In a flat row `url` is the search page that was asked for, so only
     // `link` is trusted there unless the address is plainly not Google's.
     const u = web(r.link) ? r.link : web(r.url) && !(flat && isGoogle(r.url)) ? r.url : web(r.href) ? r.href : null;
@@ -57,10 +59,17 @@ export function organicResults(body) {
     const rank = Number(r.rank ?? r.position ?? r.rank_absolute);
     found.push({ url: u, rank: Number.isFinite(rank) && rank > 0 ? rank : null });
   };
-  for (const rec of records) {
-    if (!rec || typeof rec !== 'object') continue;
-    const list = [rec.organic, rec.organic_results, rec.results].find(Array.isArray);
-    if (list) for (const r of list) take(r, false); else take(rec, true);
+  // Results are gathered a page at a time. If the answer is one record
+  // for each page and says which page each is, they are read in page
+  // order whatever order they arrived in.
+  const pageOf = rec => Number(rec?.page ?? rec?.page_number ?? rec?.current_page);
+  const pages = records.filter(rec => rec && typeof rec === 'object');
+  if (pages.length > 1 && pages.every(rec => Number.isFinite(pageOf(rec)))) pages.sort((a, b) => pageOf(a) - pageOf(b));
+  for (const rec of pages) {
+    const named = [rec.organic, rec.organic_results].find(Array.isArray);
+    if (named) for (const r of named) take(r, false, false);
+    else if (Array.isArray(rec.results)) for (const r of rec.results) take(r, false, true);
+    else take(rec, true, true);
   }
   // Keep Google's order. If every result carries its own distinct place,
   // that is the order; otherwise (no places, or places that start again
@@ -98,14 +107,18 @@ export function placeOf(urls, domain) {
 export async function lookup(keyword, { key = getRankKey(), fetchImpl = fetch, wait = ms => new Promise(r => setTimeout(r, ms)), waitMs = WAIT_MS } = {}) {
   if (!key) throw new Error('No Bright Data key is saved in Settings.');
   const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+  // Whatever Bright Data or the network says back is quoted in messages
+  // the owner reads, so the key is struck out of it first in case it is
+  // ever echoed.
+  const safe = (v, len) => short(String(v?.message ?? v ?? '').split(key).join('(key)'), len);
   const call = async (url, init = {}) => {
     let res;
     try { res = await fetchImpl(url, { ...init, headers, signal: AbortSignal.timeout(120_000) }); }
-    catch (err) { throw new Error(`Bright Data could not be reached (${short(err, 80)}).`); }
+    catch (err) { throw new Error(`Bright Data could not be reached (${safe(err, 80)}).`); }
     const text = await res.text();
     if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Bright Data refused the key. Check the key saved in Settings is the whole key and is still switched on in Bright Data.'), { refused: true });
     if (res.status === 402) throw Object.assign(new Error('Bright Data says the account has no credit left. The free credits come back on the 1st of the month.'), { refused: true });
-    if (!res.ok && res.status !== 202) throw new Error(`Bright Data answered ${res.status}: ${short(text, 160)}`);
+    if (!res.ok && res.status !== 202) throw new Error(`Bright Data answered ${res.status}: ${safe(text, 160)}`);
     let body = null;
     try { body = JSON.parse(text); }
     catch { try { body = text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l)); } catch { body = null; } }
@@ -122,7 +135,7 @@ export async function lookup(keyword, { key = getRankKey(), fetchImpl = fetch, w
       const p = await call(`${API}/progress/${encodeURIComponent(ticket)}`);
       const state = String(p.body?.status || '').toLowerCase();
       if (state === 'ready') break;
-      if (state === 'failed' || state === 'canceled' || state === 'cancelled') throw new Error(`Bright Data could not finish the search (${short(p.body?.error_message || state, 120)}).`);
+      if (state === 'failed' || state === 'canceled' || state === 'cancelled') throw new Error(`Bright Data could not finish the search (${safe(p.body?.error_message || state, 120)}).`);
       if (Date.now() > until) throw new Error('Bright Data had not finished the search after 5 minutes.');
     }
     got = await call(`${API}/snapshot/${encodeURIComponent(ticket)}?format=json`);
@@ -131,7 +144,7 @@ export async function lookup(keyword, { key = getRankKey(), fetchImpl = fetch, w
   const urls = organicResults(got.body);
   if (!urls.length) {
     const said = first && typeof first === 'object' ? first.error || first.error_message || first.warning : null;
-    throw Object.assign(new Error(said ? `Bright Data could not read Google's results for this search (${short(said, 140)}).` : `Bright Data answered, but not in a form Pulse knows (${shapeOf(got.body)}).`), { shape: shapeOf(got.body) });
+    throw Object.assign(new Error(said ? `Bright Data could not read Google's results for this search (${safe(said, 140)}).` : `Bright Data answered, but not in a form Pulse knows (${safe(shapeOf(got.body), 600)}).`), { shape: shapeOf(got.body) });
   }
   return urls;
 }
@@ -181,7 +194,8 @@ export function ranksFor(siteId, keywords) {
 export function rankText(r) {
   if (!r) return '';
   if (r.position) return ordinal(r.position);
-  return `not in the top ${r.depth >= 95 ? 100 : Math.max(10, Math.floor(r.depth / 10) * 10)}`;
+  if (r.depth < 10) return `not in the ${r.depth} ${r.depth === 1 ? 'result' : 'results'} Google gave`;
+  return `not in the top ${r.depth >= 95 ? 100 : Math.floor(r.depth / 10) * 10}`;
 }
 
 // ---------- the daily run ----------
@@ -248,5 +262,14 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
     }
   }
   if (stop) summary.stopped = stop;
+  // Reaching Pulse's own limit is not normal at one site's size: say so,
+  // once a day, rather than let the ranks go quietly out of date.
+  if (notify && stop && summary.skipped && /own limit/.test(stop)) {
+    const { sendAlert } = await import('./monitor.js');
+    await sendAlert('rank-limit', 'RANK CHECK: today\'s limit was reached', [
+      stop, '', `${summary.checked} ${summary.checked === 1 ? 'search was' : 'searches were'} checked today and ${summary.skipped} left for tomorrow. The limit is there so the free Bright Data allowance can never be overrun.`, '',
+      'If more sites have gone on the weekly rankings report, the limit in lib/rank-check.js may need raising.', '', 'This email goes to you only.',
+    ].join('\n'), { now }).catch(e => console.error('[rank-check] limit email failed:', short(e)));
+  }
   return summary;
 }
