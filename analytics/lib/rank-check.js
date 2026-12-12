@@ -293,7 +293,9 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
       }
       const row = { site_id: site.id, keyword, checked_on: day, position: null, depth: 0, url: null, status: 'ok', error: null, ticket: null };
       try {
-        const got = await lookupImpl(keyword, { key, ticket });
+        // A search being collected has already had its ten minutes: one
+        // more minute is enough to see whether it is ready now.
+        const got = await lookupImpl(keyword, ticket ? { key, ticket, waitMs: 60_000 } : { key });
         const urls = Array.isArray(got) ? got : got.urls, records = Array.isArray(got) ? 1 : got.records || 1;
         Object.assign(row, placeOf(urls, site.domain), { depth: urls.length });
         summary.checked++;
