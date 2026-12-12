@@ -367,7 +367,7 @@ function showSettingsModal() {
           <div class="help">Lets Pulse run Google's speed and SEO test on every site for the Site health scores. Free.
           ${s.pagespeed_key_set ? 'Active ✓' : 'Without it Google refuses the test and the Site health section stays empty.'}</div></div>
         <div class="field full"><label>Rank check: Bright Data API key ${s.rank_key_set ? '(saved, leave blank to keep)' : ''}</label>
-          <input name="brightdata_api_key" type="password" autocomplete="off" placeholder="${s.rank_key_set ? '••••••••••••' : 'brightdata.com, Account settings, API keys, Add key'}">
+          <input name="brightdata_api_key" type="password" autocomplete="off" placeholder="${s.rank_key_set ? '••••••••••••' : 'brightdata.com, Account settings, Users and API keys'}">
           <div class="help">Looks up where each key search really ranks on Google UK, down to 100th, once a day, for sites on the weekly rankings report. The answers are on each site's Google watch page. Free at this volume, and Pulse never makes more than 60 lookups a day.
           ${s.rank_key_set ? 'Active ✓ <button class="btn small" type="button" id="rankNowBtn" style="margin-left:8px">Check ranks now</button>' : 'Without it the Google watch page shows Search Console positions only.'}</div></div>
         <div class="field full"><label>Replace Google service account key (optional)</label>
