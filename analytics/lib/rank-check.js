@@ -192,15 +192,15 @@ export async function lookup(keyword, { key = getRankKey(), ticket = null, fetch
   }
   if (ticket && !(got && got.status === 200 && organicResults(got.body).length)) {
     // A ticket Bright Data no longer knows is dead: the search has to be
-    // asked for again. Any other fault while collecting (the network, a
-    // busy server, a refused key) says nothing about the search itself,
-    // so the ticket is handed back and the next run collects the same
-    // search without paying for it twice.
+    // asked for again. A refused key drops the ticket too, because the
+    // key that replaces it may belong to another account, which could
+    // never collect it. Any other fault while collecting (the network, a
+    // busy server) is passing, so the ticket is handed back and the next
+    // run collects the same search without paying for it twice.
     const collect = async url => {
       try { return await call(url); }
-      catch (err) { throw Object.assign(err, err.status === 404 || err.status === 410 ? { dead: true } : { ticket }); }
+      catch (err) { throw Object.assign(err, err.status === 404 || err.status === 410 ? { dead: true } : err.refused ? {} : { ticket }); }
     };
-    const notYet = () => Object.assign(new Error(collecting ? 'Bright Data has still not finished this search.' : `Bright Data had not finished the search after ${Math.round(waitMs / 60_000)} ${Math.round(waitMs / 60_000) === 1 ? 'minute' : 'minutes'}.`), { ticket });
     const until = Date.now() + waitMs;
     for (;;) {
       await wait(5000);
@@ -209,11 +209,14 @@ export async function lookup(keyword, { key = getRankKey(), ticket = null, fetch
       if (state === 'ready') break;
       if (state === 'failed' || state === 'canceled' || state === 'cancelled') throw Object.assign(new Error(`Bright Data could not finish the search (${safe(p.body?.error_message || state, 120)}).`), { dead: true });
       // Still running when time is up: the ticket is handed back.
-      if (Date.now() > until) throw notYet();
+      if (Date.now() > until) {
+        const mins = Math.round(waitMs / 60_000);
+        throw Object.assign(new Error(collecting ? 'Bright Data has still not finished this search.' : `Bright Data had not finished the search after ${mins} ${mins === 1 ? 'minute' : 'minutes'}.`), { ticket });
+      }
     }
     got = await collect(`${API}/snapshot/${encodeURIComponent(ticket)}?format=json`);
-    // "Not ready yet" on the download itself is the same thing.
-    if (got.status === 202) throw notYet();
+    // "Not ready yet" on the download itself: the ticket is handed back.
+    if (got.status === 202) throw Object.assign(new Error('Bright Data said the search was ready, but its answer was not there to collect yet.'), { ticket });
   }
   const list = Array.isArray(got.body) ? got.body : Array.isArray(got.body?.data) ? got.body.data : null;
   const first = list ? list[0] : got.body;
@@ -223,14 +226,16 @@ export async function lookup(keyword, { key = getRankKey(), ticket = null, fetch
   const records = list ? Math.max(1, list.length) : 1;
   if (!urls.length) {
     const said = first && typeof first === 'object' ? first.error || first.error_message || first.warning : null;
-    // A list of results that is there but empty is a search that failed
-    // (Google always has something for these searches). Only an answer
-    // with no such list at all is in a form Pulse does not know.
-    const hasList = Boolean(first) && typeof first === 'object' && [first.organic, first.organic_results, first.results].some(Array.isArray);
+    // A list of results that is there with nothing in it is a search
+    // that failed (Google always has something for these searches). A
+    // list with things in it that Pulse could not read, or no list at
+    // all, is an answer in a form Pulse does not know.
+    const lists = (list || [got.body]).filter(r => r && typeof r === 'object').flatMap(r => [r.organic, r.organic_results, r.results].filter(Array.isArray));
+    const empty = lists.length > 0 && lists.every(l => !l.length);
     const why = said ? `Bright Data could not read Google's results for this search (${safe(said, 140)}).`
-      : hasList ? 'Bright Data came back with an empty list of results for this search.'
+      : empty ? 'Bright Data came back with an empty list of results for this search.'
       : `Bright Data answered, but not in a form Pulse knows (${safe(shapeOf(got.body), 600)}).`;
-    throw Object.assign(new Error(why), { shape: shapeOf(got.body), records, unknown: !said && !hasList });
+    throw Object.assign(new Error(why), { shape: shapeOf(got.body), records, unknown: !said && !empty });
   }
   return { urls, records };
 }
@@ -315,7 +320,7 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
   const tickets = new Map(today.filter(r => r.status === 'failed' && r.ticket).map(r => [`${r.site_id}|${r.keyword}`, r.ticket]));
   const summary = { ran: true, day, checked: 0, failed: 0, skipped: 0, sites: [] };
   const mail = async (...args) => { const { sendAlert } = await import('./monitor.js'); return sendAlert(...args); };
-  let stop = null, heavy = 0;
+  let stop = null, heavy = 0, unknowns = 0;
   for (const site of sites) {
     const keywords = [...new Set(keySearchesOf(site).map(k => k.keyword))];
     let lastError = '';
@@ -357,12 +362,14 @@ async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } 
         // An answer Pulse could not read was still billed, by the record.
         bill(err?.records || 1);
         // A refused key or an empty account will fail every search the
-        // same way, and so will an answer in a form Pulse does not know:
-        // stop here and do not spend the day's credits finding out again.
+        // same way: stop here and do not spend the day's credits finding
+        // out again.
         if (!stop && err?.refused) stop = 'refused';
-        // (If other searches have come back today, the form is known and
-        // this one search is the odd one: the rest still go ahead.)
-        if (!stop && err?.unknown && !summary.checked && !done.size) stop = 'unknown';
+        // So will an answer in a form Pulse does not know. One could be a
+        // single odd search, so the run goes on to the next; two, with
+        // nothing read today, stop it.
+        if (err?.unknown) unknowns++;
+        if (!stop && unknowns >= 2 && !summary.checked && !done.size) stop = 'unknown';
       }
       upsert.run(row);
     }
