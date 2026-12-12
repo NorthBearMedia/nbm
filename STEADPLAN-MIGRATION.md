@@ -1178,3 +1178,26 @@ the plan from here"). Commitments in it:
   norton@northbearmedia.co.uk, a time for the Namecheap login code (Mailchimp).
 - Said we'd ask Google to remove the CFH test copy (copyright removal form, Norton
   signs).
+
+## 12 Dec — Theme 1.4.0-nbm: AI search visibility (live, checked)
+
+- Branch pages (2651 Leeds, 2654 Burnley, 2653 Rochdale) output an AutoDealer with
+  address, map pin (from each page's own Google Maps link), sales hours Mon-Fri
+  08:30-18:00, areas served and parentOrganization; homepage and contact reuse the
+  same entities (@id = branch page URL + #dealer).
+- Branch question lists get three extra questions (hours, finance, MAN dealer since
+  2001) via dynamic/accordion.php -> nbm_accordion_extras(); FAQPage markup is built
+  from the ACF accordion rows plus those extras, so it always matches the page.
+- Showroom and MAN TGE page output an ItemList of every van listed (Car + Offer with
+  the VAT flag). Van pages now use schema.org NewCondition / UsedCondition.
+- llms.txt: history, hours, services, finance providers, areas, live stock count.
+- IndexNow: key file at /38738c8c2aa2850cb4f81888b7507fc7.txt (public by design).
+  New vans, sold vans and price/mileage changes are sent within a minute via WP-Cron
+  (the stock sync re-saves every van, so plain re-saves are ignored); pages and posts
+  when edited; any address at most once a day unless new or removed. First batch of
+  80 addresses accepted (202) on 12 Dec 17:50 UTC. Send log readable by POSTing the
+  status token (kept outside the repo) as nbm_ix_t to the homepage.
+- Open: from outside, Hostinger answers bingbot and Applebot user agents with 403 and
+  GPTBot with 429 (server level, not .htaccess; CDN is off). Confirm the real Bingbot
+  gets in with Bing Webmaster Tools' live URL test. The site lists maintenance hours
+  as "6am to 12am" including Saturday: worth confirming midnight vs noon with Hal.

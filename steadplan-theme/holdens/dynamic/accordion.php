@@ -15,6 +15,8 @@
                     </div>
                 </div>
             <?php endwhile; ?>
+            <?php // NBM 1.4.0: branch pages add a few more questions in the same style.
+            if ( function_exists( 'nbm_accordion_extras' ) ) { echo nbm_accordion_extras(); } ?>
         </div>
     </section>
 <?php endif; ?>

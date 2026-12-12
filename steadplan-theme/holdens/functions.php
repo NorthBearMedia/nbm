@@ -1311,6 +1311,11 @@ add_action('wp_head', function () {
             $v = nbm_f($field, $id);
             if ($v !== '') { $car[$prop] = $v; }
         }
+        // 1.4.0: schema.org wants NewCondition / UsedCondition, not the feed's raw "NEW".
+        if (isset($car['itemCondition'])) {
+            $cond = nbm_schema_condition($id);
+            if ($cond) { $car['itemCondition'] = $cond; } else { unset($car['itemCondition']); }
+        }
         $desc = nbm_f('vehicle_description', $id);
         if ($desc !== '') { $car['description'] = wp_strip_all_tags($desc); }
 
@@ -1339,24 +1344,11 @@ add_action('wp_head', function () {
         $graph[] = $car;
     }
 
+    // 1.4.0: the same full branch details each branch page carries, under that page's id.
     if (is_front_page() || is_page('contact')) {
-        foreach (nbm_branches() as $b) {
-            $graph[] = array(
-                '@type'     => 'AutoDealer',
-                '@id'       => home_url('/#' . sanitize_title($b['name'])),
-                'name'      => $b['name'],
-                'url'       => home_url('/'),
-                'telephone' => $b['phone'],
-                'parentOrganization' => array('@type' => 'Organization', 'name' => 'Steadplan'),
-                'address'   => array(
-                    '@type'           => 'PostalAddress',
-                    'streetAddress'   => $b['street'],
-                    'addressLocality' => $b['city'],
-                    'postalCode'      => $b['postcode'],
-                    'addressCountry'  => 'GB',
-                ),
-                'areaServed' => array('Leeds', 'Rochdale', 'Burnley', 'North West England', 'Yorkshire'),
-            );
+        foreach (array_keys(nbm_branch_pages()) as $bid) {
+            $d = nbm_branch_dealer($bid);
+            if ($d) { $graph[] = $d; }
         }
     }
 
@@ -1934,15 +1926,41 @@ add_action( 'template_redirect', function () {
     status_header( 200 );
     header( 'Content-Type: text/plain; charset=utf-8' );
     header( 'X-Robots-Tag: noindex' );
+    // 1.4.0: fuller version. Every fact here is stated elsewhere on the site.
+    $stock = (int) wp_count_posts( 'vehicle' )->publish;
     $lines = array(
         '# Steadplan',
         '',
-        "> Steadplan is one of the UK's leading MAN TGE van dealers, selling new and used MAN TGE vans and MAN trucks, with van leasing, conversions, servicing and HGV repairs from three branches: Leeds, Burnley (Nelson) and Rochdale.",
+        "> Steadplan is one of the UK's leading MAN TGE van dealers, selling new and used MAN TGE vans with finance, leasing, conversions, servicing and HGV repairs from three branches: Leeds, Burnley (Nelson) and Rochdale.",
+        '',
+        'Steadplan is a family business founded in 1983 and an authorised MAN dealership since 2001. '
+            . ( $stock ? 'It has ' . $stock . ' vans in stock right now, listed' : 'Its stock is listed' )
+            . ' with photos, prices and full specifications at ' . home_url( '/showroom/' ) . ' and updated daily.',
         '',
         '## Branches',
-        '- Steadplan Leeds: Whitehall Industrial Estate, Ashfield Way, Leeds LS12 5JB. 0113 279 7901. ' . home_url( '/leeds/' ),
-        '- Steadplan Burnley: Lomeshaye Industrial Estate, Kirby Road, Nelson BB9 6RS. 01282 611616. ' . home_url( '/burnley/' ),
-        '- Steadplan Rochdale: The Old Railway Yard, Fishwick Street, Rochdale OL16 5NA. 01706 868668. ' . home_url( '/rochdale/' ),
+        '- Steadplan Leeds: Whitehall Industrial Estate, Ashfield Way, Leeds LS12 5JB. 0113 279 7901. Covers Leeds, Bradford, Wakefield, Harrogate, York and Huddersfield. ' . home_url( '/leeds/' ),
+        '- Steadplan Burnley: Lomeshaye Industrial Estate, Kirby Road, Nelson BB9 6RS. 01282 611616. Covers Burnley, Nelson, Colne, Blackburn, Accrington, Clitheroe and Preston. ' . home_url( '/burnley/' ),
+        '- Steadplan Rochdale: The Old Railway Yard, Fishwick Street, Rochdale OL16 5NA. 01706 868668. Covers Rochdale, Oldham, Bury, Bolton and Manchester. ' . home_url( '/rochdale/' ),
+        '',
+        '## Opening hours (all three branches)',
+        '- Sales: Monday to Friday, 8:30am to 6pm. Closed at weekends.',
+        '- Office: Monday to Friday, 8am to 6pm. Saturday, 8am to 12pm.',
+        '- Workshop: opens at 6am six days a week, with late hours through the week.',
+        '',
+        '## What Steadplan offers',
+        '- New MAN TGE vans: panel vans, crew vans and chassis cabs built up as tippers, dropsides and Lutons, including 4x4 versions.',
+        "- Used vans: a changing stock of used commercial vehicles, each inspected and prepared in Steadplan's own workshop before sale.",
+        "- Finance: through VW Financial Services, MotoNovo and Creditas, or the customer's own provider. Subject to status and income; applicants must be 18 or over.",
+        '- Leasing: contract hire over 3 to 7 years for businesses of any size, with fixed monthly costs and servicing that can be built in.',
+        '- Servicing and repairs: manufacturer-trained technicians for MAN and all makes of van, truck and trailer, more than 250,000 parts in stock and around-the-clock Mobile24 breakdown cover.',
+        "- Conversions and upgrades: alloy wheels, light bars, roof racks, Edstr\u{00F6}m racking, custom seating and full custom conversions, fitted by Steadplan's own technicians so the van keeps its warranty.",
+        '- Fleet sales: for businesses buying several vehicles.',
+        '',
+        '## Common questions',
+        '- Is Steadplan an authorised MAN dealer? Yes, since 2001.',
+        '- Does Steadplan sell used vans? Yes, alongside new MAN TGE vans, at all three branches.',
+        '- Can Steadplan service vans and trucks that are not MAN? Yes, all makes of van, truck and trailer.',
+        '- Can I buy a van on finance? Yes, subject to status and income.',
         '',
         '## Key pages',
         '- Vans for sale (live stock): ' . home_url( '/showroom/' ),
@@ -2078,6 +2096,10 @@ add_filter( 'wpseo_schema_organization', function ( $data ) {
     if ( empty( $data['description'] ) ) {
         $data['description'] = "One of the UK's leading MAN TGE van dealers, with branches in Leeds, Burnley and Rochdale.";
     }
+    // 1.4.0: from the About page ("established by the Smith family in 1983").
+    if ( empty( $data['foundingDate'] ) ) {
+        $data['foundingDate'] = '1983';
+    }
     return $data;
 } );
 
@@ -2125,4 +2147,348 @@ add_filter( 'the_content', function ( $content ) {
         $content = preg_replace( '#<h1(\s[^>]*)?>(.*?)</h1>#is', '<h2$1>$2</h2>', $content );
     }
     return $content;
+}, 20 );
+
+// ═══ NBM 1.4.0: AI search visibility (Dec 2026) ══════════════════════════════
+// So ChatGPT, Gemini, Copilot, Perplexity and Google can read the branches, the stock
+// and the common questions directly, and Bing hears about stock changes at once.
+
+/** Map pins (from each branch page's own Google Maps link) and the areas each page lists. */
+function nbm_branch_geo() {
+    return array(
+        2651 => array( 'lat' => 53.7789878, 'lng' => -1.614999,
+            'areas' => array( 'Leeds', 'Bradford', 'Wakefield', 'Harrogate', 'York', 'Huddersfield', 'West Yorkshire', 'North Yorkshire' ) ),
+        2654 => array( 'lat' => 53.8352127, 'lng' => -2.234205,
+            'areas' => array( 'Burnley', 'Nelson', 'Colne', 'Blackburn', 'Accrington', 'Clitheroe', 'Preston', 'East Lancashire' ) ),
+        2653 => array( 'lat' => 53.6118663, 'lng' => -2.1476759,
+            'areas' => array( 'Rochdale', 'Oldham', 'Bury', 'Bolton', 'Manchester', 'Greater Manchester' ) ),
+    );
+}
+
+/** One branch as an AutoDealer: the same @id everywhere it appears. Hours are the sales hours each branch page shows. */
+function nbm_branch_dealer( $page_id ) {
+    $b = nbm_branch_pages();
+    $g = nbm_branch_geo();
+    if ( ! isset( $b[ $page_id ], $g[ $page_id ] ) ) { return null; }
+    $x   = $b[ $page_id ];
+    $y   = $g[ $page_id ];
+    $url = get_permalink( $page_id );
+    $a   = $x['address'];
+    return array(
+        '@type'     => 'AutoDealer',
+        '@id'       => $url . '#dealer',
+        'name'      => 'Steadplan ' . $x['town'],
+        'url'       => $url,
+        'telephone' => $x['tel'],
+        'image'     => home_url( '/wp-content/uploads/2023/09/logo-large.png' ),
+        'brand'     => array( '@type' => 'Brand', 'name' => 'MAN' ),
+        'parentOrganization' => array( '@id' => home_url( '/#organization' ) ),
+        'address'   => array(
+            '@type'           => 'PostalAddress',
+            'streetAddress'   => $a[0] . ', ' . $a[1],
+            'addressLocality' => $a[2],
+            'postalCode'      => $a[3],
+            'addressCountry'  => 'GB',
+        ),
+        'geo'       => array( '@type' => 'GeoCoordinates', 'latitude' => $y['lat'], 'longitude' => $y['lng'] ),
+        'hasMap'    => 'https://www.google.com/maps?q=' . $y['lat'] . ',' . $y['lng'],
+        'areaServed' => array_map( function ( $n ) { return array( '@type' => 'Place', 'name' => $n ); }, $y['areas'] ),
+        'openingHoursSpecification' => array( array(
+            '@type'     => 'OpeningHoursSpecification',
+            'dayOfWeek' => array( 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday' ),
+            'opens'     => '08:30',
+            'closes'    => '18:00',
+        ) ),
+    );
+}
+
+/**
+ * Questions added to each branch page's own question list. Every answer repeats what the
+ * site already says (branch opening hours, the fleet sales finance providers, the About page).
+ */
+function nbm_branch_extra_faqs( $page_id ) {
+    $b = nbm_branch_pages();
+    if ( ! isset( $b[ $page_id ] ) ) { return array(); }
+    $t = $b[ $page_id ]['town'];
+    return array(
+        array( 'What are the opening hours at Steadplan ' . $t . '?',
+            '<p>Sales: Monday to Friday, 8:30am to 6pm, closed at weekends. Office: Monday to Friday, 8am to 6pm, and Saturday, 8am to 12pm. The workshop opens at 6am six days a week, with late hours through the week.</p>' ),
+        array( 'Can I buy a van on finance?',
+            '<p>Yes. Flexible finance is available through our trusted providers, VW Financial Services, MotoNovo and Creditas, or you can use your own. All finance is subject to status and income, and applicants must be 18 or over.</p>' ),
+        array( 'Is Steadplan an authorised MAN dealer?',
+            '<p>Yes. Steadplan has been an authorised MAN dealership since 2001, selling new MAN TGE vans and servicing MAN and all makes of van, truck and trailer. The family business was founded in 1983.</p>' ),
+    );
+}
+
+/** Extra question boxes, in the accordion's own markup, for the first question list on a branch page. */
+function nbm_accordion_extras() {
+    static $done = false;
+    if ( $done || ! is_page() ) { return ''; }
+    $faqs = nbm_branch_extra_faqs( get_queried_object_id() );
+    if ( ! $faqs ) { return ''; }
+    $done = true;
+    $icon = '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56"><g transform="translate(-1725 -609)"><g transform="translate(1725 609)" fill="none" stroke="#f94638" stroke-width="2"><circle cx="28" cy="28" r="28" stroke="none"/><circle cx="28" cy="28" r="27" fill="none"/></g><g transform="translate(28.2 -0.301)"><g transform="translate(1716.801 629.301) rotate(45)"><line x2="23.889" transform="translate(0 0)" fill="none" stroke="#f94638" stroke-width="2"/></g><g transform="translate(1733.692 629.301) rotate(135)"><line x2="23.889" transform="translate(0 0)" fill="none" stroke="#f94638" stroke-width="2"/></g></g></g></svg>';
+    $h = '';
+    foreach ( $faqs as $f ) {
+        $h .= '<div class="accordionWrapper"><h3 class="accordion"><div class="svg"></div><span>' . esc_html( $f[0] ) . '</span>' . $icon
+            . '</h3><div class="panel"><div class="content">' . wp_kses_post( $f[1] ) . '</div></div></div>';
+    }
+    return $h;
+}
+
+/** Plain text for structured data: tags gone, spaces tidied. */
+function nbm_schema_text( $html ) {
+    $t = trim( preg_replace( '/\s+/', ' ', html_entity_decode( wp_strip_all_tags( (string) $html ), ENT_QUOTES, 'UTF-8' ) ) );
+    return preg_replace( '/\s+([.,;:])/', '$1', $t );
+}
+
+// Branch pages: the branch as an AutoDealer, and its question list (the editable one plus
+// the extras above) as an FAQPage, both matching what the page shows.
+add_action( 'wp_head', function () {
+    if ( ! is_page() ) { return; }
+    $id = get_queried_object_id();
+    $dealer = nbm_branch_dealer( $id );
+    if ( ! $dealer ) { return; }
+    $qa = array();
+    $fc = function_exists( 'get_field' ) ? get_field( 'flexible_content', $id ) : null;
+    if ( is_array( $fc ) ) {
+        foreach ( $fc as $row ) {
+            if ( empty( $row['acf_fc_layout'] ) || 'accordion' !== $row['acf_fc_layout'] || empty( $row['accordion_items'] ) || ! is_array( $row['accordion_items'] ) ) { continue; }
+            foreach ( $row['accordion_items'] as $it ) {
+                $q = nbm_schema_text( isset( $it['accordion_item_title'] ) ? $it['accordion_item_title'] : '' );
+                $a = nbm_schema_text( isset( $it['accordion_item_description'] ) ? $it['accordion_item_description'] : '' );
+                if ( '' !== $q && '' !== $a ) { $qa[] = array( $q, $a ); }
+            }
+        }
+    }
+    foreach ( nbm_branch_extra_faqs( $id ) as $f ) {
+        $qa[] = array( $f[0], nbm_schema_text( $f[1] ) );
+    }
+    $graph = array( $dealer );
+    if ( $qa ) {
+        $graph[] = array(
+            '@type' => 'FAQPage',
+            '@id'   => get_permalink( $id ) . '#faq',
+            'mainEntity' => array_map( function ( $f ) {
+                return array( '@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => array( '@type' => 'Answer', 'text' => $f[1] ) );
+            }, $qa ),
+        );
+    }
+    echo '<script type="application/ld+json">' . wp_json_encode( array( '@context' => 'https://schema.org', '@graph' => $graph ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>' . "\n";
+}, 32 );
+
+/** schema.org condition for a van, from the feed's "NEW" / "USED". */
+function nbm_schema_condition( $id ) {
+    $c = strtolower( (string) nbm_f( 'condition', $id ) );
+    if ( false !== strpos( $c, 'new' ) ) { return 'https://schema.org/NewCondition'; }
+    if ( false !== strpos( $c, 'used' ) ) { return 'https://schema.org/UsedCondition'; }
+    return '';
+}
+
+/** A van as a Car with its price, for stock lists. Same @id as the van's own page. */
+function nbm_car_summary( $id ) {
+    $url  = get_permalink( $id );
+    $cond = ucfirst( strtolower( (string) nbm_f( 'condition', $id ) ) );
+    $car  = array(
+        '@type' => 'Car',
+        '@id'   => $url . '#vehicle',
+        'name'  => trim( ( 'New' === $cond || 'Used' === $cond ? $cond . ' ' : '' ) . nbm_vehicle_short_label( $id ) ),
+        'url'   => $url,
+    );
+    $photos = nbm_vehicle_photos( $id );
+    if ( $photos ) { $car['image'] = nbm_at_img( $photos[0], 'w800' ); }
+    foreach ( array( 'make' => 'brand', 'model' => 'model', 'body_type' => 'bodyType' ) as $f => $p ) {
+        $v = nbm_f( $f, $id );
+        if ( '' !== $v ) { $car[ $p ] = $v; }
+    }
+    $sc = nbm_schema_condition( $id );
+    if ( $sc ) { $car['itemCondition'] = $sc; }
+    $miles = preg_replace( '/[^0-9]/', '', nbm_f( 'mileage', $id ) );
+    if ( '' !== $miles ) {
+        $car['mileageFromOdometer'] = array( '@type' => 'QuantitativeValue', 'value' => (int) $miles, 'unitCode' => 'SMI' );
+    }
+    $price = preg_replace( '/[^0-9.]/', '', nbm_f( 'supplied_price', $id ) );
+    if ( '' !== $price ) {
+        $car['offers'] = array(
+            '@type' => 'Offer', 'price' => (float) $price, 'priceCurrency' => 'GBP',
+            'availability' => 'https://schema.org/InStock', 'url' => $url,
+            'priceSpecification' => array( '@type' => 'PriceSpecification', 'price' => (float) $price, 'priceCurrency' => 'GBP',
+                'valueAddedTaxIncluded' => ! nbm_price_plus_vat( $id ) ),
+        );
+    }
+    return $car;
+}
+
+// The showroom and the MAN TGE page: every van they list, with its price, as an ItemList.
+add_action( 'wp_head', function () {
+    $tge = is_page_template( 'template-man-tge.php' );
+    if ( ! $tge && ! is_post_type_archive( 'vehicle' ) ) { return; }
+    $args = array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'posts_per_page' => 150,
+        'orderby' => 'date', 'order' => 'DESC', 'no_found_rows' => true );
+    if ( $tge ) {
+        $args['meta_query'] = array( array( 'key' => 'model', 'value' => 'TGE', 'compare' => 'LIKE' ) );
+    }
+    $q = new WP_Query( $args );
+    if ( ! $q->posts ) { return; }
+    $items = array();
+    foreach ( $q->posts as $i => $p ) {
+        $items[] = array( '@type' => 'ListItem', 'position' => $i + 1, 'item' => nbm_car_summary( $p->ID ) );
+    }
+    echo '<script type="application/ld+json">' . wp_json_encode( array(
+        '@context' => 'https://schema.org',
+        '@type' => 'ItemList',
+        'name' => $tge ? 'MAN TGE vans for sale at Steadplan' : 'Vans for sale at Steadplan',
+        'numberOfItems' => count( $items ),
+        'itemListElement' => $items,
+    ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>' . "\n";
+}, 32 );
+
+// ── IndexNow: tells Bing (and the other IndexNow engines) the moment a van or page
+// changes. Bing's index feeds ChatGPT search and Copilot. The key is public by design.
+define( 'NBM_INDEXNOW_KEY', '38738c8c2aa2850cb4f81888b7507fc7' );
+// SHA-256 of the token that reads the send log (POST nbm_ix_t). The token is not stored here.
+define( 'NBM_INDEXNOW_STATUS_HASH', 'e97a76859a9ae1d46802542e7b04c747b88d1dd3db82ceed0ded32e660e0663e' );
+
+add_action( 'template_redirect', function () {
+    $path = isset( $_SERVER['REQUEST_URI'] ) ? strtok( (string) $_SERVER['REQUEST_URI'], '?' ) : '';
+    if ( '/' . NBM_INDEXNOW_KEY . '.txt' === $path ) {
+        status_header( 200 );
+        header( 'Content-Type: text/plain; charset=utf-8' );
+        header( 'X-Robots-Tag: noindex' );
+        echo NBM_INDEXNOW_KEY;
+        exit;
+    }
+    if ( 'POST' === ( isset( $_SERVER['REQUEST_METHOD'] ) ? $_SERVER['REQUEST_METHOD'] : '' ) && isset( $_POST['nbm_ix_t'] )
+        && hash_equals( NBM_INDEXNOW_STATUS_HASH, hash( 'sha256', (string) wp_unslash( $_POST['nbm_ix_t'] ) ) ) ) {
+        nocache_headers();
+        header( 'Content-Type: application/json; charset=utf-8' );
+        header( 'X-Robots-Tag: noindex' );
+        $queue = get_option( 'nbm_indexnow_queue', array() );
+        echo wp_json_encode( array(
+            'seeded' => get_option( 'nbm_indexnow_seeded' ),
+            'queued' => is_array( $queue ) ? count( $queue ) : 0,
+            'next'   => wp_next_scheduled( 'nbm_indexnow_send' ),
+            'log'    => get_option( 'nbm_indexnow_log', array() ),
+        ), JSON_UNESCAPED_SLASHES );
+        exit;
+    }
+}, 1 );
+
+/** Adds addresses to the IndexNow queue. Urgent ones (new or removed pages) skip the daily limit. */
+function nbm_indexnow_add( $urls, $urgent = false ) {
+    $home = home_url( '/' );
+    $q = get_option( 'nbm_indexnow_queue', array() );
+    if ( ! is_array( $q ) ) { $q = array(); }
+    $added = false;
+    foreach ( (array) $urls as $u ) {
+        $u = esc_url_raw( (string) $u );
+        if ( '' === $u || 0 !== strpos( $u, $home ) || false !== strpos( $u, '__trashed' ) || false !== strpos( $u, '?' ) ) { continue; }
+        $q[ $u ] = ( $urgent || ! empty( $q[ $u ] ) ) ? 1 : 0;
+        $added = true;
+    }
+    if ( ! $added ) { return; }
+    update_option( 'nbm_indexnow_queue', $q, false );
+    if ( ! wp_next_scheduled( 'nbm_indexnow_send' ) ) {
+        wp_schedule_single_event( time() + 60, 'nbm_indexnow_send' );
+    }
+}
+
+/** True for content that belongs in search: published, no password, not set to noindex. */
+function nbm_indexnow_wanted( $post ) {
+    if ( ! $post || ! in_array( $post->post_type, array( 'vehicle', 'page', 'post' ), true ) ) { return false; }
+    if ( '' !== $post->post_password ) { return false; }
+    return '1' !== (string) get_post_meta( $post->ID, '_yoast_wpseo_meta-robots-noindex', true );
+}
+
+// New or edited content. The stock sync re-saves every van on every run, so for vans only a
+// new listing counts here; real changes (price, mileage) are caught by the meta hook below.
+add_action( 'transition_post_status', function ( $new, $old, $post ) {
+    if ( 'publish' !== $new || wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) || ! nbm_indexnow_wanted( $post ) ) { return; }
+    $fresh = 'publish' !== $old;
+    if ( 'vehicle' === $post->post_type && ! $fresh ) { return; }
+    nbm_indexnow_add( array( get_permalink( $post ) ), $fresh );
+    if ( 'vehicle' === $post->post_type ) {
+        nbm_indexnow_add( array( home_url( '/showroom/' ), home_url( '/man-tge-for-sale/' ) ) );
+    }
+}, 20, 3 );
+
+// A van's price or mileage changed (WordPress only fires this when the value really changes).
+add_action( 'updated_post_meta', function ( $meta_id, $post_id, $key ) {
+    if ( 'supplied_price' !== $key && 'mileage' !== $key ) { return; }
+    $post = get_post( $post_id );
+    if ( ! $post || 'vehicle' !== $post->post_type || 'publish' !== $post->post_status ) { return; }
+    nbm_indexnow_add( array( get_permalink( $post ), home_url( '/showroom/' ), home_url( '/man-tge-for-sale/' ) ) );
+}, 10, 3 );
+
+// Sold or removed: the address is taken before WordPress renames it for the bin.
+add_action( 'wp_trash_post', function ( $id ) {
+    $post = get_post( $id );
+    if ( $post && 'publish' === $post->post_status && nbm_indexnow_wanted( $post ) ) {
+        nbm_indexnow_add( array( get_permalink( $post ) ), true );
+        if ( 'vehicle' === $post->post_type ) {
+            nbm_indexnow_add( array( home_url( '/showroom/' ), home_url( '/man-tge-for-sale/' ) ) );
+        }
+    }
+} );
+
+// One request per batch, at most once a day per address unless it is new or removed.
+add_action( 'nbm_indexnow_send', 'nbm_indexnow_send' );
+function nbm_indexnow_send() {
+    $q = get_option( 'nbm_indexnow_queue', array() );
+    delete_option( 'nbm_indexnow_queue' );
+    if ( ! is_array( $q ) || ! $q ) { return; }
+    $sent = get_option( 'nbm_indexnow_sent', array() );
+    if ( ! is_array( $sent ) ) { $sent = array(); }
+    $now  = time();
+    $list = array();
+    foreach ( $q as $u => $urgent ) {
+        if ( ! $urgent && isset( $sent[ $u ] ) && $now - (int) $sent[ $u ] < DAY_IN_SECONDS ) { continue; }
+        $list[] = $u;
+    }
+    if ( ! $list ) { return; }
+    $list = array_slice( $list, 0, 10000 );
+    $r = wp_remote_post( 'https://api.indexnow.org/indexnow', array(
+        'timeout' => 20,
+        'headers' => array( 'Content-Type' => 'application/json; charset=utf-8' ),
+        'body'    => wp_json_encode( array(
+            'host'        => wp_parse_url( home_url( '/' ), PHP_URL_HOST ),
+            'key'         => NBM_INDEXNOW_KEY,
+            'keyLocation' => home_url( '/' . NBM_INDEXNOW_KEY . '.txt' ),
+            'urlList'     => $list,
+        ), JSON_UNESCAPED_SLASHES ),
+    ) );
+    $code = is_wp_error( $r ) ? 'error: ' . $r->get_error_message() : (int) wp_remote_retrieve_response_code( $r );
+    if ( 200 === $code || 202 === $code ) {
+        foreach ( $list as $u ) { $sent[ $u ] = $now; }
+        arsort( $sent );
+        update_option( 'nbm_indexnow_sent', array_slice( $sent, 0, 3000, true ), false );
+    } elseif ( ! is_int( $code ) || 429 === $code || $code >= 500 ) {
+        // Network trouble or busy: try once more in an hour. Bad request or key errors are not retried.
+        $retry = get_option( 'nbm_indexnow_queue', array() );
+        if ( ! is_array( $retry ) ) { $retry = array(); }
+        foreach ( $list as $u ) { $retry[ $u ] = 1; }
+        update_option( 'nbm_indexnow_queue', $retry, false );
+        if ( ! wp_next_scheduled( 'nbm_indexnow_send' ) ) {
+            wp_schedule_single_event( $now + HOUR_IN_SECONDS, 'nbm_indexnow_send' );
+        }
+    }
+    $log   = get_option( 'nbm_indexnow_log', array() );
+    $log   = is_array( $log ) ? $log : array();
+    $log[] = array( 'time' => gmdate( 'c', $now ), 'urls' => count( $list ), 'response' => $code, 'first' => array_slice( $list, 0, 3 ) );
+    update_option( 'nbm_indexnow_log', array_slice( $log, -20 ), false );
+}
+
+// Once, after this version goes live: send every page, van and recent post Google can see.
+add_action( 'init', function () {
+    if ( '1' === get_option( 'nbm_indexnow_seeded' ) ) { return; }
+    update_option( 'nbm_indexnow_seeded', '1', true );
+    $urls = array( home_url( '/' ) );
+    $ids  = array_merge(
+        get_posts( array( 'post_type' => array( 'page', 'vehicle' ), 'post_status' => 'publish', 'numberposts' => 500, 'fields' => 'ids' ) ),
+        get_posts( array( 'post_type' => 'post', 'post_status' => 'publish', 'numberposts' => 60, 'fields' => 'ids' ) )
+    );
+    foreach ( $ids as $pid ) {
+        if ( nbm_indexnow_wanted( get_post( $pid ) ) ) { $urls[] = get_permalink( $pid ); }
+    }
+    nbm_indexnow_add( array_unique( $urls ), true );
 }, 20 );
