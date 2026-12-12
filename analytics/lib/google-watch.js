@@ -17,8 +17,9 @@ import db, { getSetting } from '../database.js';
 import { config } from '../config.js';
 import { addDays, toISODate, formatDate } from './dates.js';
 import * as gscApi from './gsc.js';
-import { getAppUrl } from './runtime-config.js';
+import { getAppUrl, getRankKey } from './runtime-config.js';
 import { keySearchesOf, matchesKeySearch, brandMatcher, weekChange, spanText, isWeeklyRankings } from './weekly-rankings.js';
+import { ranksFor, rankText, ordinal } from './rank-check.js';
 
 const HOUR = 3_600_000;
 const GOOGLE_ZONE = 'America/Los_Angeles';
@@ -143,6 +144,38 @@ export function directionOf(a, b, prior = 0) {
   return { state: 'level', places, text: 'Level' };
 }
 
+// An early sign: the last two days Google has counted against the five
+// before them. The seven day comparison is slow to show a sharp move, and
+// a search that drops three places on a Friday should not wait a week to
+// be noticed. Both sides need at least ten showings and the move at least
+// two places. It is a prompt to look, so it is not part of the verdict.
+export function earlySign(lastTwo, fiveBefore) {
+  if (lastTwo.shown < 10 || fiveBefore.shown < 10) return null;
+  const places = fiveBefore.position - lastTwo.position;   // positive: higher up now
+  if (Math.abs(places) < 2) return null;
+  return { kind: places > 0 ? 'up' : 'down', now: lastTwo.position, was: fiveBefore.position, text: `${places > 0 ? 'Higher' : 'Lower'} in the last 2 days: about ${p1(lastTwo.position)}, against ${p1(fiveBefore.position)} in the 5 days before` };
+}
+
+// A true rank from the daily check, ready for the page: where the site
+// sits in Google's own results for the search as written, and how that
+// compares with the check a week before (or the last one, until there
+// is a week of them).
+export function rankView(r, site) {
+  if (!r) return null;
+  const ref = r.weekAgo || r.before;
+  let change = { kind: 'first', text: 'First check' };
+  if (ref) {
+    const when = `on ${ref.label}`;
+    if (r.position && ref.position) {
+      const diff = ref.position - r.position;
+      change = diff === 0 ? { kind: 'level', text: `The same as ${when}` } : { kind: diff > 0 ? 'up' : 'down', text: `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)} from ${ordinal(ref.position)} ${when}` };
+    } else if (r.position) change = { kind: 'up', text: `Was ${rankText(ref)} ${when}` };
+    else if (ref.position) change = { kind: 'down', text: `Was ${ordinal(ref.position)} ${when}` };
+    else change = { kind: 'level', text: `The same as ${when}` };
+  }
+  return { date: r.date, label: r.label, position: r.position, depth: r.depth, text: rankText(r), page: r.url ? pageLabel(r.url, site) : null, change };
+}
+
 // Hour by hour, on the UK clock. Only hours Google has finished counting
 // go into "so far", and each earlier day is cut at the same hour.
 function hourly(hours, now, today) {
@@ -244,7 +277,11 @@ export function watchVerdict(w) {
   const visitorsFirst = seen === 'level' && visitors !== 'level';
   const reasons = [...(visitorsFirst ? [clickLine] : []), ...keyLines, ...(visitorsFirst ? [] : [clickLine]), ...(reachLine ? [reachLine] : []), ...asides].slice(0, 8);
   if (unlisted > 0) reasons.push(`${n0(unlisted)} more key ${unlisted === 1 ? 'search' : 'searches'} moved: the table on the page has them all.`);
-  return { kind, headline, detail, score, visitors, tally: `Key searches: ${parts.join(', ')}.`, reasons };
+  // Early signs: sharp moves in the last two days, slips first. Said
+  // beside the verdict, never counted in it.
+  const signs = w.keys.filter(k => k.recent).sort((x, y) => (x.recent.kind === 'down' ? 0 : 1) - (y.recent.kind === 'down' ? 0 : 1))
+    .map(k => ({ kind: k.recent.kind, text: `"${k.keyword}"${k.exact ? ' (that exact search)' : ''} has sat ${k.recent.kind === 'down' ? 'lower' : 'higher'} in the last 2 days: about position ${p1(k.recent.now)}, against ${p1(k.recent.was)} in the 5 days before.` })).slice(0, 4);
+  return { kind, headline, detail, score, visitors, tally: `Key searches: ${parts.join(', ')}.`, reasons, signs };
 }
 
 // opts.now and opts.sources exist for tests; a real run reads Search
@@ -310,6 +347,9 @@ export async function gatherGoogleWatch(site, opts = {}) {
   const nonBrandOf = w => roll(byQuery.filter(r => within(r.date, w) && !isBrand(r.query)));
   const three = name => ({ now: name(windows.now), before: name(windows.before), earlier: name(windows.earlier) });
 
+  // True ranks from the daily check, when there is one (lib/rank-check.js).
+  const ranks = opts.ranks !== undefined ? opts.ranks : ranksFor(site.id, keySearches.map(k => k.keyword));
+  const lastTwo = { start: addDays(last, -1), end: last }, fiveBefore = { start: addDays(last, -6), end: addDays(last, -2) };
   const keys = keySearches.map(k => {
     // A search that names the business is kept out of the other key
     // searches, as in the weekly report.
@@ -338,6 +378,8 @@ export async function gatherGoogleWatch(site, opts = {}) {
       strip: stripDays.map(d => { const x = roll(rows.filter(r => r.date === d)); return { date: d, label: dayName(d), shown: x.shown, clicks: x.clicks, position: x.position }; }),
       lastSeen: lastDate ? { date: lastDate, label: dayName(lastDate), position: roll(rows.filter(r => r.date === lastDate)).position } : null,
       page: pageUrl ? pageLabel(pageUrl, site) : null,
+      recent: earlySign(of(lastTwo), of(fiveBefore)),
+      rank: rankView(ranks?.[k.keyword], site),
     };
   });
 
@@ -403,10 +445,18 @@ export async function gatherGoogleWatch(site, opts = {}) {
     days: counted.slice(-28).map(r => ({ date: r.date, label: dayName(r.date), clicks: r.clicks, shown: r.impressions, position: r.position, counting: Boolean(days.firstIncompleteDate && r.date >= days.firstIncompleteDate) })),
     hours: hourly(hours, now, today),
     keys,
+    // Whether the daily rank check is switched on, and when it last ran.
+    rankCheck: (() => {
+      const dates = keys.map(k => k.rank?.date).filter(Boolean).sort();
+      return { on: Boolean(dates.length) || Boolean(opts.ranks === undefined && getRankKey()), date: dates.at(-1) || null, label: dates.length ? dayName(dates.at(-1)) : null };
+    })(),
     newPages: { known: haveHistory, total: freshPages.length, rows: freshPages.slice(0, 8).map(r => { const address = mostShown(r.rows); return { page: pageLabel(address, site), url: address, ...lean(r) }; }) },
     newSearches: { known: haveHistory, total: freshSearches.length, rows: freshSearches.slice(0, 8).map(r => ({ query: r.key, key: r.family, ...lean(r) })) },
     notes,
   };
+  // A rank from an earlier day than the latest check (its own lookup
+  // failed since) is marked, so it is never read as today's.
+  for (const k of keys) if (k.rank) k.rank.old = k.rank.date !== data.rankCheck.date;
   data.verdict = watchVerdict(data);
   return data;
 }
@@ -414,7 +464,7 @@ export async function gatherGoogleWatch(site, opts = {}) {
 // The owner's morning email, one block per site, as plain text.
 export function watchEmailText(w, link) {
   const t = w.totals, v = w.verdict;
-  const lines = [`${w.site.clientName.toUpperCase()}: ${v.headline}`, v.detail, v.tally, '', ...v.reasons.map(r => `- ${r}`), ''];
+  const lines = [`${w.site.clientName.toUpperCase()}: ${v.headline}`, v.detail, v.tally, ...(v.signs || []).map(sign => `Early sign: ${sign.text}`), '', ...v.reasons.map(r => `- ${r}`), ''];
   lines.push(`Last 7 days (${w.windows.now.text}): ${n0(t.now.clicks)} visitors from Google, shown ${n0(t.now.shown)} times. The 7 days before: ${n0(t.before.clicks)} visitors, shown ${n0(t.before.shown)} times.`);
   // Yesterday as a whole day once Google has finished it. If its last
   // hour or two are still being counted when the email goes, yesterday
@@ -427,6 +477,16 @@ export function watchEmailText(w, link) {
     lines.push(`${name}${part ? ` to ${hr.latest.to}` : ''}: ${n0(d.clicks)} visitors from Google${d1 ? `. ${part ? 'The same hours the day before' : 'The day before'}: ${n0(d1.clicks)}` : ''}${d7 ? `. A week before: ${n0(d7.clicks)}` : ''}.`);
   }
   for (const note of w.notes) lines.push(note);
+  // True ranks, kept short: the searches Search Console cannot see come
+  // first, then the ones that moved most. The page has them all.
+  const ranked = w.keys.filter(k => k.rank);
+  if (ranked.length) {
+    const moved = k => (k.rank.change.kind === 'up' || k.rank.change.kind === 'down' ? 1 : 0);
+    const order = ranked.map((k, i) => ({ k, i })).sort((x, y) => (y.k.now.shown ? 0 : 1) - (x.k.now.shown ? 0 : 1) || moved(y.k) - moved(x.k) || x.i - y.i).slice(0, 8).sort((x, y) => x.i - y.i);
+    lines.push('', `True ranks on Google UK (checked ${w.rankCheck.label}):`);
+    for (const { k } of order) lines.push(`- ${k.keyword}: ${k.rank.text}${k.rank.change.kind === 'up' || k.rank.change.kind === 'down' ? `. ${k.rank.change.text}` : ''}${k.rank.old ? ` (last checked ${k.rank.label})` : ''}`);
+    if (ranked.length > order.length) lines.push(`- and ${n0(ranked.length - order.length)} more on the page`);
+  }
   lines.push('', `Live page: ${link}`);
   return lines.join('\n');
 }

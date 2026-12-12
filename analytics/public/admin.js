@@ -366,6 +366,10 @@ function showSettingsModal() {
           <input name="pagespeed_api_key" type="password" placeholder="${s.pagespeed_key_set ? '••••••••••••' : 'Google Cloud console, APIs and services, Credentials, Create API key'}">
           <div class="help">Lets Pulse run Google's speed and SEO test on every site for the Site health scores. Free.
           ${s.pagespeed_key_set ? 'Active ✓' : 'Without it Google refuses the test and the Site health section stays empty.'}</div></div>
+        <div class="field full"><label>Rank check: Bright Data API key ${s.rank_key_set ? '(saved, leave blank to keep)' : ''}</label>
+          <input name="brightdata_api_key" type="password" autocomplete="off" placeholder="${s.rank_key_set ? '••••••••••••' : 'brightdata.com, Account settings, API keys, Add key'}">
+          <div class="help">Looks up where each key search really ranks on Google UK, down to 100th, once a day, for sites on the weekly rankings report. The answers are on each site's Google watch page. Free at this volume, and Pulse never makes more than 60 lookups a day.
+          ${s.rank_key_set ? 'Active ✓ <button class="btn small" type="button" id="rankNowBtn" style="margin-left:8px">Check ranks now</button>' : 'Without it the Google watch page shows Search Console positions only.'}</div></div>
         <div class="field full"><label>Replace Google service account key (optional)</label>
           <textarea name="google_json" rows="3" placeholder='Paste new key JSON only if you need to replace it${setup.googleServiceAccountEmail ? ' — current: ' + esc(setup.googleServiceAccountEmail) : ''}'></textarea></div>
       </div>
@@ -384,6 +388,14 @@ function showSettingsModal() {
       const r = await api('/api/test-smtp', { method: 'POST', body: {} });
       toast(r.ok ? `Test email sent to ${r.sentTo} ✓` : `Failed: ${r.error}`, r.ok ? 'ok' : 'err', 8000);
     } catch (err) { toast(err.message, 'err'); }
+    e.target.disabled = false;
+  };
+  if ($('#rankNowBtn')) $('#rankNowBtn').onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      await api('/api/rank-check/run', { method: 'POST', body: {} });
+      toast('Rank check started. The answers will be on the Google watch page in a few minutes.', 'ok', 8000);
+    } catch (err) { toast(err.message, 'err', 8000); }
     e.target.disabled = false;
   };
   $('#saveSettingsBtn').onclick = async () => {

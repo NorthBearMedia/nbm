@@ -136,6 +136,15 @@ export function startScheduler() {
   const siteChecks = async () => { const { runAllSiteChecks } = await import('./sitecheck.js'); return runAllSiteChecks(); };
   cron.schedule('35 4 * * *', () => siteChecks().catch(e => console.error('[sitecheck]', e.message)), { timezone: config.timezone, noOverlap: true });
   setTimeout(() => siteChecks().catch(e => console.error('[sitecheck]', e.message)), 150_000);
+  // True ranks: each key search of each site on the weekly rankings
+  // report is looked up on Google once a day, early, so the 08:00 email
+  // has them. The 07:25 run picks up any that failed, and a restart looks
+  // up whatever today is still missing. Nothing runs without a Bright
+  // Data key in Settings, and a search already checked today is skipped.
+  const rankChecks = async () => { const { runRankChecks } = await import('./rank-check.js'); return runRankChecks(); };
+  cron.schedule('40 6 * * *', () => rankChecks().catch(e => console.error('[rank-check]', e.message)), { timezone: config.timezone, noOverlap: true });
+  cron.schedule('25 7 * * *', () => rankChecks().catch(e => console.error('[rank-check]', e.message)), { timezone: config.timezone, noOverlap: true });
+  setTimeout(() => rankChecks().catch(e => console.error('[rank-check]', e.message)), 200_000);
   // The Google watch: one short email to the owner at 08:00 on weekdays,
   // for the sites on the weekly rankings report. If Google cannot be read
   // or the email cannot be sent at 08:00, the 08:30 run tries again and

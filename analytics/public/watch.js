@@ -126,6 +126,7 @@
       h('div', { class: 'head' }, h('span', { class: 'mark', 'aria-hidden': 'true', text: mark }), h('h2', { text: v.headline })),
       h('div', { class: 'detail', text: v.detail }),
       h('div', { class: 'tally', text: v.tally }),
+      (v.signs || []).map(sign => h('div', { class: `sign ${sign.kind}` }, h('span', { class: 'tag', text: 'Early sign' }), sign.text)),
       h('ul', null, v.reasons.map(r => h('li', { text: r }))),
       h('div', { class: 'hint' },
         `The last 7 days Google has counted (${w.windows.now.text}) against the 7 days before (${w.windows.before.text}).`,
@@ -203,6 +204,7 @@
 
   function keysPanel(w) {
     const marks = { up: '▲', new: '▲', back: '▲', down: '▼', gone: '▼', level: '●', none: '○' };
+    const ranked = Boolean(w.rankCheck && w.rankCheck.on);
     const rows = w.keys.map(k => {
       const d = k.direction, a = k.now, b = k.before, e = k.earlier;
       const strip = h('span', { class: 'strip', role: 'img', 'aria-label': `Shown on ${k.strip.filter(c => c.shown).length} of the last ${k.strip.length} days` }, k.strip.map(c => {
@@ -211,29 +213,35 @@
         return cellNode;
       }));
       const lead = h('td', { class: 'lead' }, h('span', { class: 'name', text: k.keyword }), k.exact && [' ', h('span', { class: 'chip', title: 'That one search on its own, not the family of searches around it', text: 'Exact' })], k.page && h('span', { class: 'sub', text: `Page shown most: ${k.page}` }));
-      const move = h('td', { 'data-label': 'Direction' }, h('span', { class: `move ${d.state}` }, h('i', { 'aria-hidden': 'true', text: marks[d.state] || '●' }), d.text));
+      const move = h('td', { 'data-label': 'Direction' }, h('span', { class: `move ${d.state}` }, h('i', { 'aria-hidden': 'true', text: marks[d.state] || '●' }), d.text),
+        k.recent && h('span', { class: `sub recent ${k.recent.kind}` }, h('i', { 'aria-hidden': 'true', text: '●' }), k.recent.text));
+      // The true rank from the daily check: where the site sits in Google's own list for the search as written.
+      const r = k.rank;
+      const rankWords = r ? `${cap(r.text)}${r.page ? `, with ${r.page}` : ''}` : '';
       // A search with nothing in either week gets one plain line, not a row of blanks.
       if (d.state === 'none') {
-        return h('tr', { class: 'quiet' }, lead, move, h('td', { colspan: 7, class: 'soft wide', text: k.lastSeen
+        const quiet = k.lastSeen
           ? `Not shown in the last 14 days. Last shown on ${k.lastSeen.label}, at position ${p1(k.lastSeen.position)}.`
-          : 'Google has not shown the site for this search in the last 5 weeks.' }));
+          : 'Google has not shown the site for this search in the last 6 weeks.';
+        return h('tr', { class: 'quiet' }, lead, move, h('td', { colspan: 7, class: 'soft wide' }, quiet, r && h('span', { class: 'truth', text: ` True rank on ${r.label}: ${r.text}${r.page ? `, with ${r.page}` : ''}.` })));
       }
       return h('tr', null, lead, move,
-        h('td', { class: 'num', 'data-label': 'Position, last 7 days' }, a.shown ? [p1(a.position), h('span', { class: 'sub', text: pageOf(a.position) })] : h('span', { class: 'soft', text: 'Not shown' })),
+        ranked && h('td', { class: 'num', 'data-label': 'True rank' }, r ? [h('span', { class: 'name', title: rankWords, text: cap(r.text) }), h('span', { class: `sub ${r.change.kind}`, text: `${r.change.text}${r.old ? `. Last checked ${r.label}` : ''}` })] : h('span', { class: 'soft', text: 'Not checked yet' })),
+        h('td', { class: 'num', 'data-label': 'Average when shown' }, a.shown ? [p1(a.position), h('span', { class: 'sub', text: pageOf(a.position) })] : h('span', { class: 'soft', text: 'Not shown' })),
         h('td', { class: 'num soft', 'data-label': '7 days before', text: b.shown ? p1(b.position) : 'Not shown' }),
-        h('td', { class: 'num soft extra', 'data-label': '7 before that', text: e.shown ? p1(e.position) : 'Not shown' }),
+        !ranked && h('td', { class: 'num soft extra', 'data-label': '7 before that', text: e.shown ? p1(e.position) : 'Not shown' }),
         h('td', { class: 'num', 'data-label': 'Times shown' }, n0(a.shown), h('span', { class: 'sub', text: `${n0(b.shown)} before` })),
         h('td', { class: 'num', 'data-label': 'Visitors', text: n0(a.clicks) }),
         h('td', { class: 'wide last', 'data-label': 'Day by day' }, strip),
-        h('td', { class: 'when', 'data-label': 'Last shown' }, k.lastSeen ? [k.lastSeen.label, h('span', { class: 'sub', text: `position ${p1(k.lastSeen.position)}` })] : h('span', { class: 'soft', text: 'Not in the last 5 weeks' })));
+        h('td', { class: 'when', 'data-label': 'Last shown' }, k.lastSeen ? [k.lastSeen.label, h('span', { class: 'sub', text: `position ${p1(k.lastSeen.position)}` })] : h('span', { class: 'soft', text: 'Not in the last 6 weeks' })));
     });
     return h('div', { class: 'panel' },
       h('h2', { text: 'Key searches' }),
-      h('div', { class: 'hint', text: `Each row is a key search and the family of searches that contain its words, unless it is marked Exact. Position is the average place in Google when the site was shown, over the last 7 days Google has counted (${w.windows.now.text}). Lower is better: 1 is the top, and 1 to 10 is page one.` }),
+      h('div', { class: 'hint', text: `Each row is a key search and the family of searches that contain its words, unless it is marked Exact. Average when shown is the average place in Google at the times the site was shown, over the last 7 days Google has counted (${w.windows.now.text}). Lower is better: 1 is the top, and 1 to 10 is page one.${ranked ? ` True rank is where the site sits in Google UK's own results for the search exactly as written, down to 100th, looked up once a day${w.rankCheck.label ? ` (last on ${w.rankCheck.label})` : ''}.` : ''}` }),
       legend([['accent', 'Shown on page one that day'], ['lower', 'Shown lower down'], ['empty', 'Not shown that day']]),
       h('table', { class: 'data cards' },
         h('thead', null, h('tr', null,
-          h('th', { text: 'Key search' }), h('th', { text: 'Direction' }), h('th', { class: 'num', text: 'Position' }), h('th', { class: 'num', text: '7 days before' }), h('th', { class: 'num', text: '7 before that' }),
+          h('th', { text: 'Key search' }), h('th', { text: 'Direction' }), ranked && h('th', { class: 'num', text: 'True rank' }), h('th', { class: 'num', text: 'Average when shown' }), h('th', { class: 'num', text: '7 days before' }), !ranked && h('th', { class: 'num', text: '7 before that' }),
           h('th', { class: 'num', text: 'Times shown' }), h('th', { class: 'num', text: 'Visitors' }), h('th', { text: `Day by day, to ${w.lastLabel}` }), h('th', { text: 'Last shown' }))),
         h('tbody', null, rows)));
   }
@@ -274,10 +282,12 @@
       'The verdict is worked out by rule, not by eye. A key search counts one for when it is up, or when it has started to show or come back on at least 3 showings. It counts one against when it is down, or when it has stopped showing after at least 3 showings in the 7 days before. Two or more either way decides whether the key searches are gaining or losing ground. Visitors from Google are judged on their own.',
       'A count is only called up or down when it has moved by at least 8 and at least 12 percent. A position is only called up or down when it has moved a full place on at least 10 showings in each of the two weeks. A search shown more often but lower down, or higher up but less often, is called neither.',
       'Newly showing means the site was not shown for that search at all in the month before. Showing again means it was, but not in the 7 days before.',
+      'An early sign is a key search whose average position over the last 2 days Google has counted is at least 2 places away from the 5 days before, on at least 10 showings each. It is a prompt to look, and is not part of the verdict.',
+      w.rankCheck && w.rankCheck.on && 'True rank is looked up once a day through Bright Data: Google UK, in English, as a desktop sees it with no town set, the first 100 results. It is the place of the first page of the site in the ordinary results, leaving out adverts, maps and pictures. Your own searches can differ, because Google also goes by where you are and what you have searched before.',
       `The 7 day figures use Google's days, which on the UK clock run from ${w.googleDay}, and leave out the day still running. The hour by hour figures are on the UK clock.`,
       'This page is private to you. Nothing on it is sent to a client.',
     ];
-    return h('div', { class: 'panel' }, h('h2', { text: 'How to read this page' }), h('ul', { class: 'smallprint' }, lines.map(l => h('li', { text: l }))));
+    return h('div', { class: 'panel' }, h('h2', { text: 'How to read this page' }), h('ul', { class: 'smallprint' }, lines.filter(Boolean).map(l => h('li', { text: l }))));
   }
 
   function siteLine(w) {

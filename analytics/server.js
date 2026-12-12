@@ -25,6 +25,7 @@ import { scheduleOpsSweep, runOpsSweep, runInjectionTest, runInjectionRollout, m
 import { buildInjectorScript, buildSnippet, rootDirFor, ID_RULES, ID_HINTS, injectorEnabled } from './lib/inject.js';
 import { uptimeOverview, statusFeed, feedTokenMatches, setMonitorFlags, sendAlert, rotateFeedToken } from './lib/monitor.js';
 import { gatherGoogleWatch } from './lib/google-watch.js';
+import { runRankChecks, lookupsLeft } from './lib/rank-check.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -236,8 +237,25 @@ app.put('/api/settings', requireAdmin, (req, res) => {
     if (Object.keys(body).some(k => k.startsWith('smtp_') || k === 'email_from')) {
       setSetting('smtp_verified', 'false');
     }
+    // A Bright Data key just saved: look up today's ranks now, not
+    // tomorrow morning. The first results are emailed to the owner.
+    if (String(body.brightdata_api_key || '').trim()) startRankChecks();
     res.json({ ok: true, ...setupStatus() });
   } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+// The daily rank check, started by hand. It runs in the background (a
+// lookup can take a minute) and its results appear on each site's Google
+// watch page. A read of Google kept for the watch page is dropped when
+// the run ends, so the new ranks show on the next load.
+function startRankChecks() {
+  runRankChecks().then(() => watchReads.clear()).catch(err => console.error('[rank-check]', String(err?.message || err).slice(0, 200)));
+}
+app.post('/api/rank-check/run', requireAdmin, (req, res) => {
+  if (!setupStatus().settings.rank_key_set) return res.status(409).json({ error: 'Save a Bright Data API key in Settings first.' });
+  if (lookupsLeft() <= 0) return res.status(429).json({ error: 'Today\'s lookups are used up. Pulse checks again tomorrow morning.' });
+  startRankChecks();
+  res.json({ ok: true, started: true });
 });
 
 app.post('/api/test-smtp', requireAdmin, async (req, res) => {

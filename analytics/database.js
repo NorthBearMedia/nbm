@@ -112,6 +112,27 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_work_log_site ON work_log(site_id, done_on);
 `);
 
+// True ranks (lib/rank-check.js): where a site sits in Google's results
+// for a key search on a given day, looked up once a day. position is
+// empty when the site was not in the results read; depth is how many
+// results were read. One row per site, search and day.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS rank_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    keyword TEXT NOT NULL,
+    checked_on TEXT NOT NULL,
+    position INTEGER,
+    depth INTEGER NOT NULL DEFAULT 0,
+    url TEXT,
+    status TEXT NOT NULL DEFAULT 'ok',
+    error TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    UNIQUE (site_id, keyword, checked_on),
+    FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE
+  );
+`);
+
 // ─── Lightweight idempotent migrations ───────────────────────────
 function addColumnIfMissing(table, column, definition) {
   const cols = db.prepare(`PRAGMA table_info(${table})`).all();
