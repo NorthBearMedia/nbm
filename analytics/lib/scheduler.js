@@ -138,13 +138,13 @@ export function startScheduler() {
   setTimeout(() => siteChecks().catch(e => console.error('[sitecheck]', e.message)), 150_000);
   // True ranks: each key search of each site on the weekly rankings
   // report is looked up on Google once a day, early, so the 08:00 email
-  // has them. The 07:25 run picks up any that failed, and a restart looks
-  // up whatever today is still missing. Nothing runs without a Bright
-  // Data key in Settings, and a search already checked today is skipped.
+  // has them. The 07:25 run picks up any that failed (if the first run is
+  // still going it waits for it, then runs). Nothing runs without a
+  // Bright Data key in Settings, and a search already checked today is
+  // skipped.
   const rankChecks = async () => { const { runRankChecks } = await import('./rank-check.js'); return runRankChecks(); };
   cron.schedule('40 6 * * *', () => rankChecks().catch(e => console.error('[rank-check]', e.message)), { timezone: config.timezone, noOverlap: true });
   cron.schedule('25 7 * * *', () => rankChecks().catch(e => console.error('[rank-check]', e.message)), { timezone: config.timezone, noOverlap: true });
-  setTimeout(() => rankChecks().catch(e => console.error('[rank-check]', e.message)), 200_000);
   // The Google watch: one short email to the owner at 08:00 on weekdays,
   // for the sites on the weekly rankings report. If Google cannot be read
   // or the email cannot be sent at 08:00, the 08:30 run tries again and
@@ -157,7 +157,14 @@ export function startScheduler() {
   };
   cron.schedule('0 8 * * 1-5', () => googleWatch({ lastTry: false }).catch(e => console.error('[google-watch]', e.message)), { timezone: config.timezone, noOverlap: true });
   cron.schedule('30 8 * * 1-5', () => googleWatch().catch(e => console.error('[google-watch]', e.message)), { timezone: config.timezone, noOverlap: true });
-  setTimeout(() => googleWatch({ catchUp: true }).catch(e => console.error('[google-watch]', e.message)), 120_000);
+  // After a restart: whatever ranks today is still missing are looked up
+  // first, so that if the email is still to go it carries them. The email
+  // does not wait more than twenty minutes for them.
+  setTimeout(async () => {
+    const ranks = rankChecks().catch(e => console.error('[rank-check]', e.message));
+    await Promise.race([ranks, new Promise(r => setTimeout(r, 20 * 60_000))]);
+    googleWatch({ catchUp: true }).catch(e => console.error('[google-watch]', e.message));
+  }, 120_000);
   setTimeout(() => runRound().catch(e => console.error('[monitor]', e.message)), 20_000);
   setTimeout(() => runDailyChecks().catch(e => console.error('[monitor-daily]', e.message)), 90_000);
   console.log(`[scheduler] running (timezone ${config.timezone}) — reports hourly, Clarity 03:40+13:40, DB backup hourly`);

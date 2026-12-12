@@ -115,7 +115,9 @@ db.exec(`
 // True ranks (lib/rank-check.js): where a site sits in Google's results
 // for a key search on a given day, looked up once a day. position is
 // empty when the site was not in the results read; depth is how many
-// results were read. One row per site, search and day.
+// results were read. ticket is Bright Data's reference for a search that
+// was still running when a try gave up, so the next try can collect it
+// and not pay for it twice. One row per site, search and day.
 db.exec(`
   CREATE TABLE IF NOT EXISTS rank_checks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -127,6 +129,7 @@ db.exec(`
     url TEXT,
     status TEXT NOT NULL DEFAULT 'ok',
     error TEXT,
+    ticket TEXT,
     created_at TEXT DEFAULT (datetime('now')),
     UNIQUE (site_id, keyword, checked_on),
     FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE

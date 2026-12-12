@@ -6,42 +6,70 @@
 // results page itself, for Google UK, and finds the site in the list.
 //
 // At this volume it costs nothing (Bright Data gives every account 5,000
-// free requests a month and one lookup of the top 100 is one request),
-// but Bright Data does not stop an account that runs past its allowance.
-// So the limits are kept here: LOOKUPS_A_DAY and LOOKUPS_A_MONTH. Nothing
-// runs until the owner saves his key in Settings, the key is sent only
-// to Bright Data, and it is never written to the repo or to a log.
+// free credits a month, and one search of the top 100 comes back as one
+// record, which is one credit), but Bright Data does not stop an account
+// that runs past its allowance. So the limits are kept here, in credits:
+// CREDITS_A_DAY and CREDITS_A_MONTH. Nothing runs until the owner saves
+// his key in Settings, the key is sent only to Bright Data, and it is
+// never written to the repo, to a log or to an email.
 import db, { getSetting, setSetting } from '../database.js';
 import { getRankKey, getAppUrl } from './runtime-config.js';
-import { todayISO, toISODate, addDays, formatDate } from './dates.js';
+import { todayISO, toISODate, addDays, daysBetween, formatDate } from './dates.js';
 import { keySearchesOf, isWeeklyRankings } from './weekly-rankings.js';
 
 const API = 'https://api.brightdata.com/datasets/v3';
 const DATASET = 'gd_mfz5x93lmsjjjylob';   // Bright Data's "Google SERP 100 results"
 // A site has up to 15 key searches, so 60 a day covers four sites, and
 // 1,500 a month is under a third of the free allowance.
-export const LOOKUPS_A_DAY = 60;
-export const LOOKUPS_A_MONTH = 1500;
-const WAIT_MS = 5 * 60_000;   // how long one lookup may take before it is given up
+export const CREDITS_A_DAY = 60;
+export const CREDITS_A_MONTH = 1500;
+const WAIT_MS = 10 * 60_000;   // how long one search is waited for, as Bright Data's own example does
 
 const dayName = iso => formatDate(iso, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 const bareHost = host => String(host || '').toLowerCase().replace(/^www\./, '');
-const short = (err, len = 200) => String(err?.message || err || '').replace(/\s*[\u2012-\u2015]\s*/g, ', ').replace(/\s+/g, ' ').slice(0, len);
+// Older messages in Pulse carry long dashes; they become commas here so
+// nothing new shows one. The characters are named by number so that none
+// sits in this file.
+const LONG_DASH = new RegExp(`\\s*[${String.fromCharCode(0x2012)}-${String.fromCharCode(0x2015)}]\\s*`, 'g');
+const short = (err, len = 200) => {
+  const said = err?.message ?? err ?? '';
+  return (typeof said === 'object' ? JSON.stringify(said) : String(said)).replace(LONG_DASH, ', ').replace(/\s+/g, ' ').slice(0, len);
+};
 export function ordinal(n) {
   const tens = n % 100, unit = n % 10;
   return `${n}${tens >= 11 && tens <= 13 ? 'th' : unit === 1 ? 'st' : unit === 2 ? 'nd' : unit === 3 ? 'rd' : 'th'}`;
 }
 
+// A site the daily run looks up: live, on the weekly rankings report, and
+// with a domain to find in the results. Without a domain a lookup could
+// only ever say "not in the top 100".
+export function isRankSite(site) {
+  return Boolean(site) && site.active !== 0 && isWeeklyRankings(site) && Boolean(String(site.domain || '').trim());
+}
+
 // ---------- reading Bright Data's answer ----------
+// A result's own address. Google sometimes wraps one in a redirect of its
+// own (google.com/url?q=...); the address inside is the one that counts.
+function target(u) {
+  const m = String(u).match(/^https?:\/\/(?:www\.)?google\.[a-z.]+\/url\?(.*)$/i);
+  if (!m) return u;
+  try {
+    const inner = new URLSearchParams(m[1]);
+    const to = inner.get('q') || inner.get('url');
+    return to && /^https?:\/\//i.test(to) ? to : u;
+  } catch { return u; }
+}
 // The organic results in an answer, in the order Google listed them.
-// Bright Data's own documents show the list under more than one name and
-// in more than one shape, so each of them is read:
+// Bright Data documents one record for each search with the results in a
+// list called "organic", but its pages also show the list under other
+// names and shapes, so each of them is read:
 //   [{ keyword, organic: [{ link, rank, ... }] }]
 //   [{ keyword, results: [{ link, position, ... }] }]
 //   [{ keyword, link, rank, ... }, ...]              one row per result
-// Anything that is not a web address, or is not an organic result where
-// the type is given, is left out. A page that appears twice (results are
-// gathered a page at a time) counts once, at its first place.
+// Anything that is not a web address, is marked as an advert, or is not
+// an organic result where a mixed list gives the type, is left out. A
+// page that appears twice (results are gathered a page at a time) counts
+// once, at its first place.
 export function organicResults(body) {
   const records = Array.isArray(body) ? body : body && typeof body === 'object' ? (Array.isArray(body.data) ? body.data : [body]) : [];
   const web = u => typeof u === 'string' && /^https?:\/\//i.test(u);
@@ -52,10 +80,12 @@ export function organicResults(body) {
     // A list called "results" can mix adverts in with the ordinary
     // results, each marked by type. A list called "organic" cannot.
     if (mixed && r.type != null && String(r.type).toLowerCase() !== 'organic') return;
+    if (r.is_ad || r.sponsored || r.ad === true) return;
     // In a flat row `url` is the search page that was asked for, so only
     // `link` is trusted there unless the address is plainly not Google's.
-    const u = web(r.link) ? r.link : web(r.url) && !(flat && isGoogle(r.url)) ? r.url : web(r.href) ? r.href : null;
-    if (!u) return;
+    const given = web(r.link) ? r.link : web(r.url) && !(flat && isGoogle(r.url)) ? r.url : web(r.href) ? r.href : null;
+    const u = given ? target(given) : null;
+    if (!u || isGoogle(u)) return;
     const rank = Number(r.rank ?? r.position ?? r.rank_absolute);
     found.push({ url: u, rank: Number.isFinite(rank) && rank > 0 ? rank : null });
   };
@@ -103,32 +133,46 @@ export function placeOf(urls, domain) {
 // ---------- asking Bright Data ----------
 // One search, top 100, Google UK in English, as a desktop sees it with no
 // town set. Bright Data answers at once if it finishes within a minute;
-// otherwise it hands back a ticket and the answer is collected when ready.
-export async function lookup(keyword, { key = getRankKey(), fetchImpl = fetch, wait = ms => new Promise(r => setTimeout(r, ms)), waitMs = WAIT_MS } = {}) {
+// otherwise it hands back a ticket and the answer is collected when
+// ready. Only the search itself is charged for: asking how a ticket is
+// getting on, and collecting its answer, are free. Given a ticket from an
+// earlier try, no new search is asked for: the old one is collected.
+// Returns { urls, records }: records is how many records the answer held,
+// because that, not the number of searches, is what Bright Data bills.
+export async function lookup(keyword, { key = getRankKey(), ticket = null, fetchImpl = fetch, wait = ms => new Promise(r => setTimeout(r, ms)), waitMs = WAIT_MS } = {}) {
   if (!key) throw new Error('No Bright Data key is saved in Settings.');
   const headers = { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
   // Whatever Bright Data or the network says back is quoted in messages
-  // the owner reads, so the key is struck out of it first in case it is
-  // ever echoed.
-  const safe = (v, len) => short(String(v?.message ?? v ?? '').split(key).join('(key)'), len);
+  // the owner reads, so the key (or the start of it) is struck out first
+  // in case it is ever echoed.
+  const start = key.length >= 12 ? new RegExp(`${key.slice(0, 8).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[A-Za-z0-9_.-]*`, 'g') : null;
+  const safe = (v, len) => { const t = short(v, 2000).split(key).join('(key)'); return (start ? t.replace(start, '(key)') : t).slice(0, len); };
   const call = async (url, init = {}) => {
-    let res;
+    let res, text;
     try { res = await fetchImpl(url, { ...init, headers, signal: AbortSignal.timeout(120_000) }); }
     catch (err) { throw new Error(`Bright Data could not be reached (${safe(err, 80)}).`); }
-    const text = await res.text();
-    if (res.status === 401 || res.status === 403) throw Object.assign(new Error('Bright Data refused the key. Check the key saved in Settings is the whole key and is still switched on in Bright Data.'), { refused: true });
+    try { text = await res.text(); }
+    catch { throw new Error('Bright Data\'s answer broke off part way.'); }
+    if (res.status === 401) throw Object.assign(new Error('Bright Data refused the key. Check the key saved in Settings is the whole key and is still switched on in Bright Data.'), { refused: true });
+    if (res.status === 403) throw Object.assign(new Error('Bright Data refused the request. Either the key is wrong or switched off, or the account has been suspended: check both in Bright Data.'), { refused: true });
     if (res.status === 402) throw Object.assign(new Error('Bright Data says the account has no credit left. The free credits come back on the 1st of the month.'), { refused: true });
-    if (!res.ok && res.status !== 202) throw new Error(`Bright Data answered ${res.status}: ${safe(text, 160)}`);
+    if (!res.ok && res.status !== 202) throw Object.assign(new Error(`Bright Data answered ${res.status}: ${safe(text, 160)}`), { status: res.status });
     let body = null;
     try { body = JSON.parse(text); }
     catch { try { body = text.split('\n').filter(l => l.trim()).map(l => JSON.parse(l)); } catch { body = null; } }
     return { status: res.status, body, text };
   };
-  const input = [{ url: 'https://www.google.com/', keyword, language: 'en', country: 'GB', start_page: 1, end_page: 10 }];
-  let got = await call(`${API}/scrape?dataset_id=${DATASET}&format=json&include_errors=true`, { method: 'POST', body: JSON.stringify(input) });
-  const ticket = got.body && !Array.isArray(got.body) ? got.body.snapshot_id : null;
-  if (got.status === 202 || (ticket && !organicResults(got.body).length)) {
-    if (!ticket) throw new Error('Bright Data took the search but gave no ticket to collect the answer with.');
+  let got = null;
+  if (!ticket) {
+    const input = [{ url: 'https://www.google.com/', keyword, language: 'en', country: 'GB', start_page: 1, end_page: 10 }];
+    got = await call(`${API}/scrape?dataset_id=${DATASET}&format=json&include_errors=true`, { method: 'POST', body: JSON.stringify(input) });
+    const handed = got.body && !Array.isArray(got.body) ? got.body.snapshot_id : null;
+    if (got.status === 202 || (handed && !organicResults(got.body).length)) {
+      if (!handed) throw new Error('Bright Data took the search but gave no ticket to collect the answer with.');
+      ticket = String(handed);
+    }
+  }
+  if (ticket && !(got && got.status === 200 && organicResults(got.body).length)) {
     const until = Date.now() + waitMs;
     for (;;) {
       await wait(5000);
@@ -136,7 +180,9 @@ export async function lookup(keyword, { key = getRankKey(), fetchImpl = fetch, w
       const state = String(p.body?.status || '').toLowerCase();
       if (state === 'ready') break;
       if (state === 'failed' || state === 'canceled' || state === 'cancelled') throw new Error(`Bright Data could not finish the search (${safe(p.body?.error_message || state, 120)}).`);
-      if (Date.now() > until) throw new Error('Bright Data had not finished the search after 5 minutes.');
+      // Still running when time is up: the ticket is handed back so the
+      // next run can collect this search and not pay for it again.
+      if (Date.now() > until) throw Object.assign(new Error(`Bright Data had not finished the search after ${Math.round(waitMs / 60_000)} minutes.`), { ticket });
     }
     got = await call(`${API}/snapshot/${encodeURIComponent(ticket)}?format=json`);
   }
@@ -146,47 +192,52 @@ export async function lookup(keyword, { key = getRankKey(), fetchImpl = fetch, w
     const said = first && typeof first === 'object' ? first.error || first.error_message || first.warning : null;
     throw Object.assign(new Error(said ? `Bright Data could not read Google's results for this search (${safe(said, 140)}).` : `Bright Data answered, but not in a form Pulse knows (${safe(shapeOf(got.body), 600)}).`), { shape: shapeOf(got.body) });
   }
-  return urls;
+  return { urls, records: Array.isArray(got.body) ? got.body.length : 1 };
 }
 
-// ---------- the count of lookups ----------
-// Every request made is counted before it is sent, by day and by month,
-// so a fault that repeats can never run past the limits.
+// ---------- the count of credits ----------
+// A search is counted before it is sent, by day and by month, so a fault
+// that repeats can never run past the limits. If an answer turns out to
+// hold more than one record, the extra records are counted too, because
+// records are what Bright Data bills.
 function usage() {
   try { return JSON.parse(getSetting('rank_usage') || '{}') || {}; } catch { return {}; }
 }
-export function lookupsLeft(day = todayISO()) {
+export function creditsLeft(day = todayISO()) {
   const u = usage();
-  return Math.max(0, Math.min(LOOKUPS_A_DAY - (u[day] || 0), LOOKUPS_A_MONTH - (u[day.slice(0, 7)] || 0)));
+  return Math.max(0, Math.min(CREDITS_A_DAY - (u[day] || 0), CREDITS_A_MONTH - (u[day.slice(0, 7)] || 0)));
 }
-function countLookup(day) {
+function countCredits(day, n = 1) {
   const u = usage(), month = day.slice(0, 7);
-  u[day] = (u[day] || 0) + 1;
-  u[month] = (u[month] || 0) + 1;
+  u[day] = (u[day] || 0) + n;
+  u[month] = (u[month] || 0) + n;
   // Only this month and today matter; the rest is dropped.
   for (const k of Object.keys(u)) if (k !== day && k !== month) delete u[k];
   setSetting('rank_usage', JSON.stringify(u));
 }
 
 // ---------- what is kept ----------
-const upsert = db.prepare(`INSERT INTO rank_checks (site_id, keyword, checked_on, position, depth, url, status, error)
-  VALUES (@site_id, @keyword, @checked_on, @position, @depth, @url, @status, @error)
-  ON CONFLICT(site_id, keyword, checked_on) DO UPDATE SET position = excluded.position, depth = excluded.depth, url = excluded.url, status = excluded.status, error = excluded.error, created_at = datetime('now')`);
+const upsert = db.prepare(`INSERT INTO rank_checks (site_id, keyword, checked_on, position, depth, url, status, error, ticket)
+  VALUES (@site_id, @keyword, @checked_on, @position, @depth, @url, @status, @error, @ticket)
+  ON CONFLICT(site_id, keyword, checked_on) DO UPDATE SET position = excluded.position, depth = excluded.depth, url = excluded.url, status = excluded.status, error = excluded.error, ticket = excluded.ticket, created_at = datetime('now')`);
 
 // The latest good check of each key search for a site, with the check
-// before it and the one nearest a week earlier, for "was 41st".
+// before it and the one nearest a week earlier, for "was 41st". If the
+// search has failed since its last good check, that is given too.
 export function ranksFor(siteId, keywords) {
-  const rows = db.prepare("SELECT keyword, checked_on, position, depth, url FROM rank_checks WHERE site_id = ? AND status = 'ok' ORDER BY checked_on").all(siteId);
+  const rows = db.prepare("SELECT keyword, checked_on, position, depth, url, status FROM rank_checks WHERE site_id = ? AND checked_on >= date('now', '-60 day') ORDER BY checked_on").all(siteId);
   const by = new Map();
   for (const r of rows) (by.get(r.keyword) || by.set(r.keyword, []).get(r.keyword)).push(r);
   const out = {};
   for (const keyword of keywords) {
-    const list = by.get(keyword);
-    if (!list?.length) continue;
+    const all = by.get(keyword) || [], list = all.filter(r => r.status === 'ok');
+    if (!list.length) continue;
     const last = list.at(-1), before = list.at(-2) || null;
-    const weekAgo = list.filter(r => r.checked_on <= addDays(last.checked_on, -6) && r.checked_on >= addDays(last.checked_on, -9)).at(-1) || null;
+    // The check nearest seven days earlier, within two days either side.
+    const weekAgo = list.map(r => ({ r, gap: Math.abs(daysBetween(r.checked_on, last.checked_on) - 7) })).filter(x => x.gap <= 2 && x.r !== last).sort((x, y) => x.gap - y.gap)[0]?.r || null;
+    const failed = all.filter(r => r.status === 'failed' && r.checked_on > last.checked_on).at(-1) || null;
     const lean = r => (r ? { date: r.checked_on, label: dayName(r.checked_on), position: r.position, depth: r.depth } : null);
-    out[keyword] = { ...lean(last), url: last.url, before: lean(before), weekAgo: lean(weekAgo) };
+    out[keyword] = { ...lean(last), url: last.url, before: lean(before), weekAgo: lean(weekAgo), failedOn: failed ? dayName(failed.checked_on) : null };
   }
   return out;
 }
@@ -200,76 +251,121 @@ export function rankText(r) {
 
 // ---------- the daily run ----------
 // Each key search of each site on the weekly rankings report, once a day.
-// A search already checked today is not asked again. One run at a time.
-let running = null;
+// A search already checked today is not asked again. Runs never overlap:
+// a call made while one is running waits for it and then runs in its
+// turn, so a retry is not lost by landing on top of the run it follows,
+// and any further calls in the meantime share that one waiting run.
+let active = null, queued = null;
 export function runRankChecks(opts = {}) {
-  if (!running) running = runOnce(opts).finally(() => { running = null; });
-  return running;
+  if (!active) {
+    active = runOnce(opts).finally(() => { active = null; });
+    return active;
+  }
+  if (!queued) queued = active.catch(() => {}).then(() => { queued = null; return runRankChecks(opts); });
+  return queued;
 }
 async function runOnce({ now = new Date(), lookupImpl = lookup, notify = true } = {}) {
   const key = getRankKey();
   if (!key) return { ran: false, reason: 'no Bright Data key is saved' };
-  const day = toISODate(now);
-  // A site with no domain cannot be found in a list of results, and
-  // looking would only ever say "not in the top 100".
-  const sites = db.prepare('SELECT * FROM sites WHERE active = 1 ORDER BY client_name COLLATE NOCASE').all().filter(s => isWeeklyRankings(s) && String(s.domain || '').trim());
+  const day = toISODate(now), month = day.slice(0, 7);
+  const sites = db.prepare('SELECT * FROM sites WHERE active = 1 ORDER BY client_name COLLATE NOCASE').all().filter(isRankSite);
   if (!sites.length) return { ran: false, reason: 'no site is on the weekly rankings report' };
-  const done = new Set(db.prepare("SELECT site_id || '|' || keyword AS k FROM rank_checks WHERE checked_on = ? AND status = 'ok'").all(day).map(r => r.k));
+  const today = db.prepare('SELECT site_id, keyword, status, ticket FROM rank_checks WHERE checked_on = ?').all(day);
+  const done = new Set(today.filter(r => r.status === 'ok').map(r => `${r.site_id}|${r.keyword}`));
+  const tickets = new Map(today.filter(r => r.status === 'failed' && r.ticket).map(r => [`${r.site_id}|${r.keyword}`, r.ticket]));
   const summary = { ran: true, day, checked: 0, failed: 0, skipped: 0, sites: [] };
-  let stop = null;
+  const mail = async (...args) => { const { sendAlert } = await import('./monitor.js'); return sendAlert(...args); };
+  let stop = null, heavy = 0;
   for (const site of sites) {
-    const hadBefore = Boolean(db.prepare("SELECT 1 FROM rank_checks WHERE site_id = ? AND status = 'ok' LIMIT 1").get(site.id));
     const keywords = [...new Set(keySearchesOf(site).map(k => k.keyword))];
-    const lines = [];
-    let ok = 0, lastError = '';
+    let lastError = '';
     for (const keyword of keywords) {
-      if (done.has(`${site.id}|${keyword}`)) { summary.skipped++; continue; }
+      const id = `${site.id}|${keyword}`;
+      if (done.has(id)) { summary.skipped++; continue; }
       if (stop) { summary.skipped++; continue; }
-      if (lookupsLeft(day) <= 0) { stop = `Pulse's own limit of ${LOOKUPS_A_DAY} lookups a day and ${LOOKUPS_A_MONTH} a month has been reached, so the rest wait.`; summary.skipped++; continue; }
-      countLookup(day);
-      const row = { site_id: site.id, keyword, checked_on: day, position: null, depth: 0, url: null, status: 'ok', error: null };
+      // A search still running when the last try gave up is collected
+      // with its ticket, which costs nothing. Anything else is a new
+      // search, counted before it is sent.
+      let ticket = tickets.get(id) || null;
+      if (!ticket) {
+        if (creditsLeft(day) <= 0) { stop = 'limit'; summary.skipped++; continue; }
+        countCredits(day);
+      }
+      const row = { site_id: site.id, keyword, checked_on: day, position: null, depth: 0, url: null, status: 'ok', error: null, ticket: null };
       try {
-        const urls = await lookupImpl(keyword, { key });
+        const got = await lookupImpl(keyword, { key, ticket });
+        const urls = Array.isArray(got) ? got : got.urls, records = Array.isArray(got) ? 1 : got.records || 1;
         Object.assign(row, placeOf(urls, site.domain), { depth: urls.length });
-        ok++; summary.checked++;
-        lines.push(`- ${keyword}: ${rankText(row)}${row.url ? `, ${row.url.replace(/^https?:\/\/[^/]+/i, '') || '/'}` : ''}`);
+        summary.checked++;
+        // More than one record for one search means Bright Data is
+        // billing more than one credit for it. Count them, and stop: the
+        // limits were set for one credit a search.
+        if (records > 1) { countCredits(day, records - 1); heavy = Math.max(heavy, records); stop = 'records'; }
       } catch (err) {
-        Object.assign(row, { status: 'failed', error: short(err, 300) });
+        // A ticket that is still running is kept for the next run. One
+        // that could not be collected is dropped, so the next run asks
+        // for the search afresh.
+        Object.assign(row, { status: 'failed', error: short(err, 300), ticket: err?.ticket ? String(err.ticket).slice(0, 120) : null });
         lastError = row.error; summary.failed++;
         // A refused key or an empty account will fail every search the
-        // same way: stop here and do not spend the day's lookups on it.
-        if (err?.refused) stop = row.error;
+        // same way: stop here and do not spend the day's credits on it.
+        if (err?.refused) stop = 'refused';
       }
       upsert.run(row);
     }
-    summary.sites.push({ id: site.id, name: site.client_name, ok, lastError });
+    const okToday = db.prepare("SELECT keyword, position, depth, url FROM rank_checks WHERE site_id = ? AND checked_on = ? AND status = 'ok' ORDER BY id").all(site.id, day);
+    summary.sites.push({ id: site.id, name: site.client_name, ok: okToday.length, lastError });
     if (!notify) continue;
-    const { sendAlert } = await import('./monitor.js');
     const link = `${getAppUrl()}/watch/${site.id}`;
     // The first set of results for a site is emailed to the owner, once.
-    if (ok && !hadBefore) {
-      await sendAlert(`rank-first:${site.id}`, `RANK CHECK: first results for ${site.client_name}`, [
-        `Where ${site.domain} sits in Google UK's results today, for each key search (the top 100, as a desktop sees it with no town set):`, '', ...lines, '',
-        `These are now on the Google watch page, and are checked once a day: ${link}`, '', 'This email goes to you only.',
-      ].join('\n'), { once: true, now }).catch(e => console.error('[rank-check] first results email failed:', short(e)));
+    // It is marked as sent only when the email has really gone, so a
+    // mail fault on the first day does not lose it.
+    let sent = {};
+    try { sent = JSON.parse(getSetting('rank_first_sent') || '{}') || {}; } catch { sent = {}; }
+    if (okToday.length && !sent[site.id]) {
+      const lines = okToday.map(r => `- ${r.keyword}: ${rankText(r)}${r.url ? `, ${r.url.replace(/^https?:\/\/[^/]+/i, '') || '/'}` : ''}`);
+      const waiting = keywords.length - okToday.length;
+      await mail(`rank-first:${site.id}:${day}`, `RANK CHECK: first results for ${site.client_name}`, [
+        `Where ${site.domain} sits in Google UK's results today, for each key search (the top 100, as a desktop sees it with no town set):`, '', ...lines,
+        ...(waiting > 0 ? ['', `${waiting} more ${waiting === 1 ? 'search has' : 'searches have'} not come back yet and will follow on the page.`] : []), '',
+        `These are now on the Google watch page, and are checked once a day: ${link}`, '',
+        `One check to make on Bright Data's Billing page: it should show about ${okToday.length} free credits used today, one for each search. If it shows many more, tell me and switch the check off with Remove key in Pulse's Settings.`, '',
+        'This email goes to you only.',
+      ].join('\n'), { now }).then(r => { if (r?.sent) setSetting('rank_first_sent', JSON.stringify({ ...sent, [site.id]: day })); })
+        .catch(e => console.error('[rank-check] first results email failed:', short(e)));
     }
-    // A day when nothing could be checked is said once, with the reason.
-    if (!ok && lastError) {
-      await sendAlert(`rank-failed:${site.id}`, `RANK CHECK: could not check ${site.client_name} today`, [
-        `Pulse tried to look up ${site.client_name}'s key searches on Google through Bright Data and none came back.`, '', `What it said: ${lastError}`, '',
-        'Nothing else is affected: the Google watch page and the reports do not depend on this. Pulse tries again tomorrow morning.', '', 'This email goes to you only.',
+    // A day when nothing at all has been checked for a site is said once,
+    // with the reason. One search failing while the rest come back is not.
+    if (!okToday.length && lastError) {
+      await mail(`rank-failed:${site.id}`, `RANK CHECK: could not check ${site.client_name} today`, [
+        `Pulse tried to look up ${site.client_name}'s key searches on Google through Bright Data and none has come back today.`, '', `What it said: ${lastError}`, '',
+        'Nothing else is affected: the Google watch page and the reports do not depend on this. Pulse will try again.', '', 'This email goes to you only.',
       ].join('\n'), { now }).catch(e => console.error('[rank-check] failure email failed:', short(e)));
     }
   }
-  if (stop) summary.stopped = stop;
-  // Reaching Pulse's own limit is not normal at one site's size: say so,
-  // once a day, rather than let the ranks go quietly out of date.
-  if (notify && stop && summary.skipped && /own limit/.test(stop)) {
-    const { sendAlert } = await import('./monitor.js');
-    await sendAlert('rank-limit', 'RANK CHECK: today\'s limit was reached', [
-      stop, '', `${summary.checked} ${summary.checked === 1 ? 'search was' : 'searches were'} checked today and ${summary.skipped} left for tomorrow. The limit is there so the free Bright Data allowance can never be overrun.`, '',
-      'If more sites have gone on the weekly rankings report, the limit in lib/rank-check.js may need raising.', '', 'This email goes to you only.',
-    ].join('\n'), { now }).catch(e => console.error('[rank-check] limit email failed:', short(e)));
+  if (summary.checked || summary.failed) setSetting('rank_stamp', String(Date.now()));
+  if (!stop) return summary;
+  // Why the run stopped early, in words, and the owner told once.
+  const left = sites.reduce((n, s) => n + [...new Set(keySearchesOf(s).map(k => k.keyword))].filter(k => !db.prepare("SELECT 1 FROM rank_checks WHERE site_id = ? AND keyword = ? AND checked_on = ? AND status = 'ok'").get(s.id, k, day)).length, 0);
+  const checkedToday = db.prepare("SELECT COUNT(*) AS n FROM rank_checks WHERE checked_on = ? AND status = 'ok'").get(day).n;
+  const monthly = (usage()[month] || 0) >= CREDITS_A_MONTH;
+  const foot = 'This email goes to you only.';
+  if (stop === 'records') {
+    summary.stopped = `Bright Data sent ${heavy} records for one search, and it bills by the record, so Pulse counted all ${heavy} and has stopped for now.`;
+    if (notify) await mail(`rank-records:${day}`, 'RANK CHECK: Bright Data is charging more than expected', [
+      summary.stopped, '', 'The check was built on one credit for each search. Pulse will not run past its own limits, so the free allowance is safe, but far fewer searches can be checked this way.', '',
+      'Please look at the Billing page in Bright Data to see what today has used, and tell me. To switch the check off, use Remove key in Pulse\'s Settings.', '', foot,
+    ].join('\n'), { now }).catch(e => console.error('[rank-check] records email failed:', short(e)));
+  } else if (stop === 'limit') {
+    summary.stopped = monthly
+      ? `Pulse's own limit of ${CREDITS_A_MONTH} lookups a month has been reached, so the rest wait until the 1st.`
+      : `Pulse's own limit of ${CREDITS_A_DAY} lookups a day has been reached, so the rest wait until tomorrow.`;
+    if (notify) await mail(monthly ? `rank-limit:${month}` : 'rank-limit', monthly ? 'RANK CHECK: this month\'s limit was reached' : 'RANK CHECK: today\'s limit was reached', [
+      summary.stopped, '', `${checkedToday} ${checkedToday === 1 ? 'search has' : 'searches have'} been checked today and ${left} ${left === 1 ? 'is' : 'are'} still to do. The limit is there so the free Bright Data allowance can never be overrun.`, '',
+      'If more sites have gone on the weekly rankings report, the limit in lib/rank-check.js may need raising.', '', foot,
+    ].join('\n'), { once: monthly, now }).catch(e => console.error('[rank-check] limit email failed:', short(e)));
+  } else {
+    summary.stopped = summary.sites.map(s => s.lastError).filter(Boolean).at(-1) || 'Bright Data refused the request.';
   }
   return summary;
 }

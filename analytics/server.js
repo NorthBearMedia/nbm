@@ -25,7 +25,7 @@ import { scheduleOpsSweep, runOpsSweep, runInjectionTest, runInjectionRollout, m
 import { buildInjectorScript, buildSnippet, rootDirFor, ID_RULES, ID_HINTS, injectorEnabled } from './lib/inject.js';
 import { uptimeOverview, statusFeed, feedTokenMatches, setMonitorFlags, sendAlert, rotateFeedToken } from './lib/monitor.js';
 import { gatherGoogleWatch } from './lib/google-watch.js';
-import { runRankChecks, lookupsLeft } from './lib/rank-check.js';
+import { runRankChecks, creditsLeft } from './lib/rank-check.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -245,17 +245,23 @@ app.put('/api/settings', requireAdmin, (req, res) => {
 });
 
 // The daily rank check, started by hand. It runs in the background (a
-// lookup can take a minute) and its results appear on each site's Google
-// watch page. A read of Google kept for the watch page is dropped when
-// the run ends, so the new ranks show on the next load.
+// lookup can take minutes) and its results appear on each site's Google
+// watch page as they land.
 function startRankChecks() {
-  runRankChecks().then(() => watchReads.clear()).catch(err => console.error('[rank-check]', String(err?.message || err).slice(0, 200)));
+  runRankChecks().catch(err => console.error('[rank-check]', String(err?.message || err).slice(0, 200)));
 }
 app.post('/api/rank-check/run', requireAdmin, (req, res) => {
   if (!setupStatus().settings.rank_key_set) return res.status(409).json({ error: 'Save a Bright Data API key in Settings first.' });
-  if (lookupsLeft() <= 0) return res.status(429).json({ error: 'Today\'s lookups are used up. Pulse checks again tomorrow morning.' });
+  if (creditsLeft() <= 0) return res.status(429).json({ error: 'Pulse\'s own limit on lookups has been reached. It checks again tomorrow morning.' });
   startRankChecks();
   res.json({ ok: true, started: true });
+});
+// The one way to switch the rank check off from inside Pulse: forget the
+// key. A blank box in Settings means "keep the saved key", as it does for
+// every other key, so this has its own button.
+app.delete('/api/rank-check/key', requireAdmin, (req, res) => {
+  setSetting('brightdata_api_key', '');
+  res.json({ ok: true, ...setupStatus() });
 });
 
 app.post('/api/test-smtp', requireAdmin, async (req, res) => {
@@ -782,7 +788,9 @@ app.get('/api/sites/:id/preview.pdf', requireAdmin, async (req, res) => {
 // the site's key searches or its property is seen at once.
 const watchReads = new Map();
 function watchFor(site, fresh) {
-  const sig = [site.gsc_site_url, site.target_keywords, site.client_name, site.domain].join('|');
+  // The stamp changes whenever a rank check lands, so new ranks show on
+  // the next load whoever started the check.
+  const sig = [site.gsc_site_url, site.target_keywords, site.client_name, site.domain, site.report_frequency, site.active, getSetting('rank_stamp') || '', getSetting('brightdata_api_key') ? 'key' : ''].join('|');
   const held = watchReads.get(site.id);
   if (held && held.sig === sig && Date.now() - held.at < (fresh ? 60_000 : 10 * 60_000)) return held.data;
   const data = gatherGoogleWatch(site);

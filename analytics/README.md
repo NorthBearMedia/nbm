@@ -145,13 +145,16 @@ environment), Pulse looks up each key search of each site on the weekly
 rankings report on Google UK once a day at 06:40, down to 100th, and keeps the
 answer in `rank_checks` (`lib/rank-check.js`). The Google watch page then has a
 True rank column, a search Search Console never shows says where the site
-really is, and the morning email lists the ranks. One lookup is one Bright Data
-request and its free allowance is 5,000 a month, but Bright Data does not stop
-an account that runs past it, so Pulse keeps its own limits: 60 lookups a day
-and 1,500 a month. Saving the key starts the first check and emails the owner
-the results; without a key nothing is looked up and nothing else changes. The
-page also flags an early sign: a key search whose position over the last 2
-days is 2 places or more away from the 5 days before.
+really is, and the morning email lists the ranks. One search comes back as one
+record, which is one Bright Data credit, and the free allowance is 5,000 a
+month. But Bright Data does not stop an account that runs past it, so Pulse
+keeps its own limits in credits: 60 a day and 1,500 a month, counted before
+each search is sent. If an answer ever holds more than one record, the extra
+ones are counted too and the run stops and says so. Saving the key starts the
+first check and emails the owner the results; **Remove key** in Settings
+switches it off; without a key nothing is looked up and nothing else changes.
+The page also flags an early sign: a key search that has sat 2 places or more
+from its usual place on each of the last 2 days.
 
 **A way in for the owner's AI assistant.** The assistant has no console
 password. To change a site's weekly notes, report emails or key searches it
