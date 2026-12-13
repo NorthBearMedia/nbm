@@ -2048,7 +2048,7 @@ add_filter( 'wpseo_sitemap_exclude_taxonomy', function ( $exclude, $taxonomy ) {
 }, 11, 2 );
 
 /** "New MAN TGE 3.180 BiTurbo LION XC Auto 4WD High Roof Panel Van, Indium Grey" */
-function nbm_vehicle_short_label( $post_id ) {
+function nbm_vehicle_short_label( $post_id, $with_colour = true ) {
     $d = ' ' . get_the_title( $post_id ) . ' ';
     $d = preg_replace( '/\s2\.0\s/', ' ', $d );
     $d = preg_replace( '/\b(\d)(\d{3})d\b/', '$1.$2', $d );
@@ -2062,7 +2062,7 @@ function nbm_vehicle_short_label( $post_id ) {
     $body = nbm_f( 'body_type', $post_id );
     $out  = trim( nbm_f( 'make', $post_id ) . ' ' . nbm_f( 'model', $post_id ) . ' ' . $d );
     if ( $body && false === stripos( $out, $body ) ) { $out .= ' ' . $body; }
-    $colour = nbm_f( 'colour', $post_id );
+    $colour = $with_colour ? nbm_f( 'colour', $post_id ) : '';
     if ( $colour ) { $out .= ', ' . ucwords( strtolower( $colour ) ); }
     return $out;
 }
@@ -2492,3 +2492,16 @@ add_action( 'init', function () {
     }
     nbm_indexnow_add( array_unique( $urls ), true );
 }, 20 );
+
+// ═══ NBM 1.4.1: readable van page headings ═══════════════════════════════════
+
+/**
+ * Van page heading: "New MAN TGE 3.180 BiTurbo LION XC Auto 4WD High Roof Panel Van".
+ * The heading was AutoTrader's full derivative ("MAN TGE 2.0 3180d ... Euro 6 (s/s) 5dr").
+ * Same wording as the van's title tag, without the colour; engine, fuel and wheelbase
+ * stay in the spec list beside the photos.
+ */
+function nbm_vehicle_heading( $post_id ) {
+    $cond = ucfirst( strtolower( nbm_f( 'condition', $post_id ) ) );
+    return trim( ( 'New' === $cond || 'Used' === $cond ? $cond . ' ' : '' ) . nbm_vehicle_short_label( $post_id, false ) );
+}

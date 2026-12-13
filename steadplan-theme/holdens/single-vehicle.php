@@ -49,7 +49,7 @@ get_header();
                     </svg> Back to Showroom</a>
 
                 <div class="titleWrapper">
-                    <h1><?php echo esc_html( nbm_vehicle_label( get_the_ID() ) ); ?></h1>
+                    <h1><?php echo esc_html( nbm_vehicle_heading( get_the_ID() ) ); ?></h1>
                 </div>
                 <div class="carGallery">
                     <div class="wrapper">
@@ -86,12 +86,16 @@ get_header();
                         <div class="slider-nav-thumbnails-single">
                             <?php
                             if (have_rows('gallery_images')) {
+                                // NBM 1.4.1: thumbnails get the same photo descriptions as the main slides.
+                                $nbmThumbTotal = count((array) get_field('gallery_images'));
+                                $nbmThumbN = 0;
                                 while (have_rows('gallery_images')) {
                                     the_row();
+                                    $nbmThumbN++;
                                     $galleryImage = nbm_at_img(get_sub_field('image_link'), 'w600');
                             ?>
                                     <div>
-                                        <img src="<?php echo esc_url($galleryImage); ?>" alt="" decoding="async">
+                                        <img src="<?php echo esc_url($galleryImage); ?>" alt="<?php echo esc_attr(nbm_vehicle_alt(get_the_ID(), $nbmThumbN, $nbmThumbTotal)); ?>" decoding="async">
                                     </div>
                             <?php
                                 }

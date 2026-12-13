@@ -1201,3 +1201,26 @@ the plan from here"). Commitments in it:
   GPTBot with 429 (server level, not .htaccess; CDN is off). Confirm the real Bingbot
   gets in with Bing Webmaster Tools' live URL test. The site lists maintenance hours
   as "6am to 12am" including Saturday: worth confirming midnight vs noon with Hal.
+
+## 13 Dec — Theme 1.4.1-nbm: showroom and van page headings (live, checked)
+
+From the competitor audit (Rampage's TGE page and van pages are titled exactly as
+people search; ours had "Showroom" and the raw AutoTrader derivative as headings).
+- Showroom H1 "Showroom" -> "MAN vans for sale" (archive-vehicle.php; filter pages
+  keep their own headings). The showroom ranks ~9.6 for "man van for sale", our
+  biggest search (1,003 impressions, 15 Nov to 12 Dec).
+- Van page H1 -> nbm_vehicle_heading(): "New MAN TGE 3.180 BiTurbo LION XC Auto 4WD
+  High Roof Panel Van", the title tag's wording without the colour. Previously
+  "MAN TGE 2.0 3180d BiTurbo LION XC Auto 4WD Standard High Roof Euro 6 (s/s) 5dr".
+  Engine, fuel and wheelbase are still in the spec list; the photo descriptions and
+  meta description keep the full derivative.
+- Van thumbnail photos had alt="" (about half of every van page's images); they now
+  use nbm_vehicle_alt() like the main photos.
+- Checked: all 45 van headings as expected, 1,414 thumbnails all described, title
+  tags unchanged, JSON-LD parses, before/after captures identical below the heading
+  (desktop 1440 and iPhone 13), livecheck 35/35.
+- Not done: the branch town in van titles. All stock comes from one AutoTrader
+  advertiser account and the import stores no branch, so the site cannot tell which
+  branch holds a van. Needs Steadplan to say whether AutoTrader can carry it.
+- Pre-existing, left alone: the gallery's full-screen viewer adds one hidden photo
+  without a description when the page loads.
