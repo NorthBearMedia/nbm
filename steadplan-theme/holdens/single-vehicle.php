@@ -37,16 +37,8 @@ get_header();
 
         <section class="galleryArea">
             <div class="wrapper">
-                <a class="backTo" href="<?php echo home_url('/showroom/'); ?>"><svg xmlns="http://www.w3.org/2000/svg" width="35.26" height="35.261" viewBox="0 0 35.26 35.261">
-                        <g transform="translate(1.5 1.061)">
-                            <g transform="translate(0 7.277)">
-                                <path d="M-38.209,0V25.423h25.422" transform="translate(38.209)" fill="none" stroke="#6f49f6" stroke-width="3" />
-                            </g>
-                            <g transform="translate(0.332 0)">
-                                <path d="M-48.646-16.278l32.367-32.368" transform="translate(48.646 48.646)" fill="none" stroke="#6f49f6" stroke-width="3" />
-                            </g>
-                        </g>
-                    </svg> Back to Showroom</a>
+                <?php // NBM 1.4.2: a trail (Home / Showroom / Panel vans) in place of "Back to Showroom". ?>
+                <?php echo nbm_vehicle_crumbs_html( get_the_ID() ); ?>
 
                 <div class="titleWrapper">
                     <h1><?php echo esc_html( nbm_vehicle_heading( get_the_ID() ) ); ?></h1>
@@ -287,6 +279,7 @@ get_header();
                 </div>
             </div>
         </section>
+        <?php echo nbm_vehicle_more_section( get_the_ID() ); // NBM 1.4.2: more vans of the same type ?>
     <?php endwhile;
     wp_reset_query(); ?>
 <?php endif; ?>

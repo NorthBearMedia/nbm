@@ -1224,3 +1224,32 @@ people search; ours had "Showroom" and the raw AutoTrader derivative as headings
   branch holds a van. Needs Steadplan to say whether AutoTrader can carry it.
 - Pre-existing, left alone: the gallery's full-screen viewer adds one hidden photo
   without a description when the page loads.
+
+## 13 Dec (later) — Theme 1.4.2 / 1.4.3-nbm: showroom copy, branch headings, van page trail (live, checked)
+
+Search Console, 15 Nov to 12 Dec: the showroom earned 368 clicks and the branch pages
+68, while all van pages together earned about 30 (mostly old addresses of sold or
+renamed vans). So the work goes into the pages that last, and van pages feed them.
+- Showroom (archive-vehicle.php, not the filter pages):
+  - intro under the heading linking the three branches, then links to every body
+    type in stock (panel vans, crew vans, chassis cabs first) and the MAN TGE page;
+  - "Buying a van from Steadplan." with six questions and FAQPage markup (answers
+    repeat what the branch pages and MAN TGE page already say);
+  - title with the live MAN count and lowest price, from nbm_man_stock_summary():
+    "MAN Vans for Sale | 43 in Stock from £26,495 + VAT | Steadplan";
+  - readable van names on the cards (also on the filter pages).
+- Branch pages: title "New & Used Vans for Sale in {Town} | MAN TGE Dealer |
+  Steadplan"; description starts "Vans for sale at Steadplan {Town}"; a yellow line
+  inside the H1 above "Steadplan {Town}." (Leeds; Burnley and Nelson; Rochdale), the
+  same pattern as the homepage heading (hero_section_bg_video.php).
+- Van pages: the trail Home / Showroom / {body type} replaces "Back to Showroom";
+  Yoast's breadcrumb data matches it plus the readable heading (was Home > Vehicles >
+  raw derivative). New "More MAN TGE {type} for sale." section: four similar vans,
+  "See all {type}" and "All MAN TGE vans" (falls back to "More MAN TGE vans" when no
+  other van of that type is in stock).
+- 1.4.3: body-type links in a fixed order and more space under them.
+- Checked: count and price in the title match the cards (43 MAN, cheapest £26,495 +
+  VAT); 6 questions on the page = 6 in markup; branch questions 8 = 8; all 45 van
+  pages have the trail, matching breadcrumb data and similar vans; JSON-LD parses on
+  every page; no PHP notices; desktop 1440 and iPhone 13 screenshots reviewed;
+  livecheck 41/41.

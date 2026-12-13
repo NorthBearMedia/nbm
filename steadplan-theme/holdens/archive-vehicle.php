@@ -55,6 +55,7 @@ add_action('pre_get_posts', 'modify_main_query_for_sorting');
     <div class="wrapper">
         <div style="opacity:0;" class="filter">
             <h1 class="revealTitle"><?php echo is_tax() ? esc_html( function_exists( 'nbm_term_heading' ) ? nbm_term_heading() : single_term_title( '', false ) ) : 'MAN vans for sale'; ?></h1>
+            <?php if ( ! is_tax() && function_exists( 'nbm_showroom_intro' ) ) { echo nbm_showroom_intro(); } // NBM 1.4.2 ?>
         </div>
         <div class="sort" style="opacity:0;transform:translateY(50px);">
             <h3>Sort by<svg height="18" width="30" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 51.6 29.8" style="enable-background:new 0 0 51.6 29.8" xml:space="preserve"><path d="m4.9 4.5 20.8 20.8L46.6 4.5" style="fill:none;stroke:#fff;stroke-width:3"></path></svg></h3>
@@ -108,7 +109,7 @@ add_action('pre_get_posts', 'modify_main_query_for_sorting');
                                 ?>
                             </div>
                             <div class="text">
-                                <h2><?php echo esc_html( nbm_vehicle_label( get_the_ID() ) ); ?></h2>
+                                <h2><?php echo esc_html( function_exists( 'nbm_vehicle_short_label' ) ? nbm_vehicle_short_label( get_the_ID() ) : nbm_vehicle_label( get_the_ID() ) ); ?></h2>
                                 <h3><?php $mileage = get_field('mileage');
                                         // Format the price with commas as thousand separators
                                         $mileage = number_format($mileage, 0, '', ',');
@@ -222,6 +223,7 @@ add_action('pre_get_posts', 'modify_main_query_for_sorting');
 
     </div>
 </section>
+<?php if ( ! is_tax() && function_exists( 'nbm_showroom_faq_section' ) ) { echo nbm_showroom_faq_section(); } // NBM 1.4.2 ?>
 
 <script>
 

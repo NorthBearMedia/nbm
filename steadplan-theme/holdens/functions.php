@@ -1751,12 +1751,18 @@ add_filter( 'wpseo_title', function ( $title ) {
         return 'MAN TGE Vans for Sale in Leeds, Burnley & Rochdale | Steadplan';
     }
     if ( is_post_type_archive( 'vehicle' ) ) {
+        // 1.4.2: live count and lowest price, e.g. "MAN Vans for Sale | 43 in Stock from £26,495 + VAT".
+        $s = function_exists( 'nbm_man_stock_summary' ) ? nbm_man_stock_summary() : array( 'count' => 0 );
+        if ( ! empty( $s['count'] ) && ! empty( $s['from'] ) ) {
+            return 'MAN Vans for Sale | ' . $s['count'] . ' in Stock from £' . number_format( $s['from'] ) . ( $s['vat'] ? ' + VAT' : '' ) . ' | Steadplan';
+        }
         return 'MAN Vans for Sale | New & Used MAN TGE Stock | Steadplan';
     }
     $b = nbm_branch_pages();
     if ( is_page() && isset( $b[ get_queried_object_id() ] ) ) {
         $t = $b[ get_queried_object_id() ]['town'];
-        return 'MAN TGE Van Dealer in ' . $t . ' | New & Used Vans | Steadplan ' . $t;
+        // 1.4.2: lead with the town search ("vans for sale burnley", "used vans rochdale").
+        return 'New & Used Vans for Sale in ' . $t . ' | MAN TGE Dealer | Steadplan';
     }
     return $title;
 }, 40 );
@@ -1767,7 +1773,7 @@ add_filter( 'wpseo_metadesc', function ( $desc ) {
     $b = nbm_branch_pages();
     if ( is_page() && isset( $b[ get_queried_object_id() ] ) ) {
         $x = $b[ get_queried_object_id() ];
-        return 'Steadplan ' . $x['town'] . ': new and used MAN TGE vans in stock now, plus leasing, servicing and conversions at ' . $x['place'] . '. Call ' . $x['phone'] . '.';
+        return 'Vans for sale at Steadplan ' . $x['town'] . ': new and used MAN TGE vans in stock now, plus leasing, servicing and conversions at ' . $x['place'] . '. Call ' . $x['phone'] . '.';
     }
     return $desc;
 }, 40 );
@@ -2504,4 +2510,214 @@ add_action( 'init', function () {
 function nbm_vehicle_heading( $post_id ) {
     $cond = ucfirst( strtolower( nbm_f( 'condition', $post_id ) ) );
     return trim( ( 'New' === $cond || 'Used' === $cond ? $cond . ' ' : '' ) . nbm_vehicle_short_label( $post_id, false ) );
+}
+
+// ═══ NBM 1.4.2: showroom copy and questions, branch headings, van page trail ═══
+
+/** "panel vans", "crew vans", "chassis cabs": a body type in the plural, for links and headings. */
+function nbm_term_plural( $term ) {
+    return strtolower( preg_replace( '/ for sale$/i', '', nbm_term_heading( $term ) ) );
+}
+
+/** Live MAN stock for the showroom title: how many vans, and the lowest price. */
+function nbm_man_stock_summary() {
+    static $s = null;
+    if ( null !== $s ) { return $s; }
+    $ids = get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'numberposts' => 300, 'fields' => 'ids',
+        'meta_query' => array( array( 'key' => 'make', 'value' => 'MAN', 'compare' => '=' ) ) ) );
+    $s = array( 'count' => count( $ids ), 'from' => 0, 'vat' => false );
+    foreach ( $ids as $id ) {
+        $p = (float) preg_replace( '/[^0-9.]/', '', (string) nbm_f( 'supplied_price', $id ) );
+        if ( $p > 0 && ( ! $s['from'] || $p < $s['from'] ) ) { $s['from'] = $p; $s['vat'] = nbm_price_plus_vat( $id ); }
+    }
+    return $s;
+}
+
+/** Showroom questions. Every answer repeats what the site already says on other pages. */
+function nbm_showroom_faqs() {
+    $calls = array();
+    foreach ( nbm_branch_pages() as $x ) { $calls[] = $x['town'] . ' ' . $x['phone']; }
+    $last  = array_pop( $calls );
+    return array(
+        array( 'Are these vans new or used?', 'Both. This is every new and used van we have in stock, mostly MAN TGEs, and the list updates itself as vans arrive and sell. Each van\'s page shows whether it is new or used, its mileage and its price.' ),
+        array( 'Can I buy a van on finance?', 'Yes. Flexible finance is available through our trusted providers, VW Financial Services, MotoNovo and Creditas, or you can use your own. All finance is subject to status and income, and applicants must be 18 or over.' ),
+        array( 'How do I arrange a viewing?', 'Call your nearest branch: ' . implode( ', ', $calls ) . ' or ' . $last . '. Or send an enquiry from the van\'s page and we will get back to you.' ),
+        array( 'Is Steadplan an authorised MAN dealer?', 'Yes. Steadplan has been an authorised MAN dealership since 2001, selling new MAN TGE vans and servicing MAN and all makes of van, truck and trailer. The family business was founded in 1983.' ),
+        array( 'Can you service and convert the van for me?', 'Yes. All three branches service and repair MAN TGE vans and MAN trucks. We also fit everyday conversions such as wheel and tyre upgrades, bull bars, light bars and roof racks, and arrange specialist bodies such as tippers, dropsides and Lutons.' ),
+        array( 'Do you lease vans as well?', 'Yes. We offer van leasing, including fleet deals when you need more than one van. Ask any branch for a quote.' ),
+    );
+}
+
+function nbm_showroom_css() {
+    static $done = false;
+    if ( $done ) { return ''; }
+    $done = true;
+    return '<style>'
+        . '.nbm-showroom-intro{font-size:17px;line-height:1.6;color:#c9cacd;margin:14px 0 0;max-width:64ch}'
+        . '.nbm-showroom-intro a{color:#fff;text-decoration:underline;text-underline-offset:3px}'
+        . '.nbm-type-links{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 28px;padding:0;list-style:none}'
+        . '.nbm-type-links li{margin:0;padding:0}'
+        . '.nbm-type-links a{display:inline-block;padding:7px 15px;border:1px solid rgba(255,255,255,.35);border-radius:999px;color:#fff;font-size:15px;line-height:1.3;text-decoration:none;transition:border-color .2s,color .2s}'
+        . '.nbm-type-links a:hover{border-color:#E3F74D;color:#E3F74D}'
+        . '@media(min-width:768px){.nbm-showroom-intro{font-size:18px;max-width:min(64ch,calc(70% - 30px))}.nbm-type-links{max-width:calc(70% - 30px)}}'
+        . '.nbm-showroom-faq{padding:90px 0;background:#2B2E34;color:#fff}'
+        . '@media(max-width:767px){.nbm-showroom-faq{padding:60px 0}}'
+        . '.nbm-showroom-faq .nbm-kicker{display:block;font-family:"Sora",sans-serif;font-size:clamp(13px,1.1vw,15px);font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#E3F74D;margin:0 0 16px}'
+        . '.nbm-showroom-faq h2{font-family:"Sora",sans-serif;font-weight:500;font-size:clamp(30px,3.4vw,48px);line-height:1.1;margin:0 0 14px;color:#fff}'
+        . '.nbm-showroom-faq .intro{font-size:18px;line-height:1.6;color:#c9cacd;max-width:62ch;margin:0 0 28px}'
+        . '.nbm-showroom-faq .nbm-links{display:flex;flex-wrap:wrap;gap:12px}'
+        . '.nbm-showroom-faq .nbm-faq-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:60px;align-items:start}'
+        . '@media(max-width:899px){.nbm-showroom-faq .nbm-faq-grid{grid-template-columns:minmax(0,1fr);gap:28px}}'
+        . '.nbm-showroom-faq details{background:#1F2125;border-radius:16px;margin:0 0 12px;padding:0 24px}'
+        . '.nbm-showroom-faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 0;font-family:"Sora",sans-serif;font-size:18px;font-weight:500;color:#fff}'
+        . '.nbm-showroom-faq summary::-webkit-details-marker{display:none}'
+        . '.nbm-showroom-faq summary:after{content:"+";flex:none;font-size:28px;font-weight:300;line-height:1;color:#E3F74D;transition:transform .25s}'
+        . '.nbm-showroom-faq details[open] summary:after{transform:rotate(45deg)}'
+        . '.nbm-showroom-faq details p{font-size:16.5px;line-height:1.65;color:#c9cacd;margin:0;padding:0 0 22px}'
+        . '</style>';
+}
+
+/** Under the showroom heading: what the list is, where, and a link to every body type in stock. */
+function nbm_showroom_intro() {
+    $towns = array();
+    foreach ( nbm_branch_pages() as $pid => $x ) {
+        $towns[] = '<a href="' . esc_url( get_permalink( $pid ) ) . '">' . esc_html( $x['town'] ) . '</a>';
+    }
+    $last = array_pop( $towns );
+    $h = nbm_showroom_css() . '<p class="nbm-showroom-intro">Every new and used van we have in stock, straight from our live stock list: mostly MAN TGEs, for sale at Steadplan '
+        . implode( ', ', $towns ) . ' and ' . $last . '. Finance, leasing, conversions and servicing from the same team.</p>';
+    $links = array();
+    $terms = get_terms( array( 'taxonomy' => 'body_type', 'hide_empty' => true ) );
+    $terms = is_array( $terms ) ? $terms : array();
+    // The main TGE bodies first, then anything else in stock (pickups, motorhomes).
+    $rank  = array( 'panel-van' => 1, 'crew-van' => 2, 'chassis-cab' => 3 );
+    usort( $terms, function ( $a, $b ) use ( $rank ) {
+        $ra = isset( $rank[ $a->slug ] ) ? $rank[ $a->slug ] : 9;
+        $rb = isset( $rank[ $b->slug ] ) ? $rank[ $b->slug ] : 9;
+        return $ra === $rb ? strcmp( $a->name, $b->name ) : $ra - $rb;
+    } );
+    foreach ( $terms as $t ) {
+        $u = get_term_link( $t );
+        if ( ! is_wp_error( $u ) ) { $links[] = '<li><a href="' . esc_url( $u ) . '">' . esc_html( ucfirst( nbm_term_plural( $t ) ) ) . '</a></li>'; }
+    }
+    if ( get_page_by_path( 'man-tge-for-sale' ) ) {
+        $links[] = '<li><a href="' . esc_url( home_url( '/man-tge-for-sale/' ) ) . '">MAN TGE buyer&#8217;s guide</a></li>';
+    }
+    return $h . ( $links ? '<ul class="nbm-type-links">' . implode( '', $links ) . '</ul>' : '' );
+}
+
+/** After the showroom list: questions (with FAQ markup) and the three branches. */
+function nbm_showroom_faq_section() {
+    $faqs = nbm_showroom_faqs();
+    $btns = '';
+    foreach ( nbm_branch_pages() as $pid => $x ) {
+        $btns .= '<a class="nbm-btn nbm-btn-white" href="' . esc_url( get_permalink( $pid ) ) . '">Steadplan ' . esc_html( $x['town'] ) . nbm_arrow() . '</a>';
+    }
+    $h = nbm_stock_css() . nbm_showroom_css()
+        . '<section class="nbm-showroom-faq"><div class="wrapper"><div class="nbm-faq-grid"><div>'
+        . '<span class="nbm-kicker">Questions</span><h2>Buying a van from Steadplan.</h2>'
+        . '<p class="intro">An authorised MAN dealer since 2001, with branches in Leeds, Burnley and Rochdale. Anything else, call your nearest branch.</p>'
+        . '<div class="nbm-links">' . $btns . '</div></div><div>';
+    foreach ( $faqs as $f ) {
+        $h .= '<details><summary>' . esc_html( $f[0] ) . '</summary><p>' . esc_html( $f[1] ) . '</p></details>';
+    }
+    $h .= '</div></div></div></section>';
+    $h .= '<script type="application/ld+json">' . wp_json_encode( array(
+        '@context'   => 'https://schema.org',
+        '@type'      => 'FAQPage',
+        'mainEntity' => array_map( function ( $f ) {
+            return array( '@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => array( '@type' => 'Answer', 'text' => $f[1] ) );
+        }, $faqs ),
+    ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . '</script>';
+    return $h;
+}
+
+/**
+ * The line above each branch page's main heading, so the heading says what people search:
+ * "Vans for sale in Leeds", and "Burnley and Nelson" because the branch is in Nelson.
+ */
+function nbm_branch_kicker( $page_id ) {
+    $b = nbm_branch_pages();
+    if ( ! isset( $b[ $page_id ] ) ) { return ''; }
+    $town = $b[ $page_id ]['town'];
+    $site = isset( $b[ $page_id ]['address'][2] ) ? $b[ $page_id ]['address'][2] : $town;
+    return 'Vans for sale in ' . $town . ( $site !== $town ? ' and ' . $site : '' );
+}
+
+/** Van page trail: Home, Showroom, then the van's body type ("Panel vans"). */
+function nbm_vehicle_crumbs( $post_id ) {
+    $c = array(
+        array( 'text' => 'Home', 'url' => home_url( '/' ) ),
+        array( 'text' => 'Showroom', 'url' => home_url( '/showroom/' ) ),
+    );
+    $t = wp_get_post_terms( $post_id, 'body_type' );
+    if ( ! is_wp_error( $t ) && ! empty( $t ) ) {
+        $u = get_term_link( $t[0] );
+        if ( ! is_wp_error( $u ) ) { $c[] = array( 'text' => ucfirst( nbm_term_plural( $t[0] ) ), 'url' => $u ); }
+    }
+    return $c;
+}
+
+/** The visible trail above a van's heading (replaces the plain "Back to Showroom" link). */
+function nbm_vehicle_crumbs_html( $post_id ) {
+    $parts = array();
+    foreach ( nbm_vehicle_crumbs( $post_id ) as $c ) {
+        $parts[] = '<a href="' . esc_url( $c['url'] ) . '">' . esc_html( $c['text'] ) . '</a>';
+    }
+    return '<style>'
+        . '.nbm-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 3rem;font-family:"Sora",sans-serif;font-weight:400;font-size:17px;line-height:1.4;color:#fff}'
+        . '@media(min-width:1200px){.nbm-crumbs{font-size:19px}}@media(min-width:1400px){.nbm-crumbs{font-size:20px}}'
+        . '.nbm-crumbs a{color:#fff;text-decoration:none;transition:color .2s}.nbm-crumbs a:hover{color:#6F49F6}'
+        . '.nbm-crumbs .sep{color:#6F49F6}.nbm-crumbs svg{flex:none;height:18px;width:auto;margin-right:4px}'
+        . '@media(min-width:1100px){.galleryArea .wrapper .nbm-crumbs{flex:1 0 100%}}'
+        . '</style><nav class="nbm-crumbs" aria-label="Breadcrumb">'
+        . '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 35.26 35.261" aria-hidden="true"><g transform="translate(1.5 1.061)"><g transform="translate(0 7.277)"><path d="M-38.209,0V25.423h25.422" transform="translate(38.209)" fill="none" stroke="#6f49f6" stroke-width="3"/></g><g transform="translate(0.332 0)"><path d="M-48.646-16.278l32.367-32.368" transform="translate(48.646 48.646)" fill="none" stroke="#6f49f6" stroke-width="3"/></g></g></svg>'
+        . implode( '<span class="sep" aria-hidden="true">/</span>', $parts ) . '</nav>';
+}
+
+// The same trail in Google's breadcrumb data (was Home > Vehicles > raw AutoTrader name).
+add_filter( 'wpseo_breadcrumb_links', function ( $crumbs ) {
+    if ( ! is_singular( 'vehicle' ) ) { return $crumbs; }
+    $id    = get_queried_object_id();
+    $out   = nbm_vehicle_crumbs( $id );
+    $out[] = array( 'text' => nbm_vehicle_heading( $id ), 'url' => get_permalink( $id ), 'id' => $id );
+    return $out;
+} );
+
+/** Van pages: more vans of the same type, with links to that type's page and the MAN TGE page. */
+function nbm_vehicle_more_section( $post_id ) {
+    $is_tge = false !== stripos( (string) nbm_f( 'model', $post_id ), 'TGE' );
+    $terms  = wp_get_post_terms( $post_id, 'body_type' );
+    $term   = ( ! is_wp_error( $terms ) && ! empty( $terms ) ) ? $terms[0] : null;
+    $args   = array( 'posts_per_page' => 4, 'post__not_in' => array( $post_id ) );
+    if ( $is_tge ) { $args['meta_query'] = array( array( 'key' => 'model', 'value' => 'TGE', 'compare' => 'LIKE' ) ); }
+    $make   = $is_tge ? 'MAN TGE ' : '';
+    $cards  = '';
+    $btns   = '';
+    if ( $term ) {
+        $cards = nbm_stock_cards( $args + array( 'tax_query' => array( array( 'taxonomy' => 'body_type', 'field' => 'term_id', 'terms' => (int) $term->term_id ) ) ) );
+    }
+    if ( '' !== $cards ) {
+        $plural  = nbm_term_plural( $term );
+        $heading = 'More ' . $make . $plural . ' for sale.';
+        $u = get_term_link( $term );
+        if ( ! is_wp_error( $u ) ) { $btns .= '<a class="nbm-btn" href="' . esc_url( $u ) . '">See all ' . esc_html( $plural ) . nbm_arrow() . '</a>'; }
+    } else {
+        $cards   = nbm_stock_cards( $args );
+        $heading = 'More ' . ( $is_tge ? 'MAN TGE ' : '' ) . 'vans for sale.';
+        $btns   .= '<a class="nbm-btn" href="' . esc_url( home_url( '/showroom/' ) ) . '">See all vans' . nbm_arrow() . '</a>';
+    }
+    if ( '' === $cards ) { return ''; }
+    if ( $is_tge && get_page_by_path( 'man-tge-for-sale' ) ) {
+        $btns .= '<a class="nbm-btn nbm-btn-white" href="' . esc_url( home_url( '/man-tge-for-sale/' ) ) . '">All MAN TGE vans' . nbm_arrow() . '</a>';
+    }
+    return nbm_stock_css() . '<style>'
+        . '.nbm-more-vans{padding:80px 0;background:#2B2E34;color:#fff}@media(max-width:767px){.nbm-more-vans{padding:56px 0}}'
+        . '.nbm-more-vans h2{font-family:"Sora",sans-serif;font-weight:500;font-size:clamp(28px,3.2vw,44px);line-height:1.1;margin:0 0 12px;color:#fff}'
+        . '.nbm-more-vans p.lead{font-size:18px;line-height:1.6;margin:0 0 34px;max-width:64ch;color:#c9cacd}'
+        . '.nbm-more-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}'
+        . '</style><section class="nbm-more-vans"><div class="wrapper">'
+        . '<h2>' . esc_html( $heading ) . '</h2>'
+        . '<p class="lead">Similar new and used vans in stock now at Steadplan Leeds, Burnley and Rochdale.</p>'
+        . $cards . '<div class="nbm-more-links">' . $btns . '</div></div></section>';
 }
