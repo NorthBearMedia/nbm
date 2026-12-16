@@ -94,7 +94,9 @@ export function buildStory(data) {
   // Every key search counts in "5 of 8", including ones not ranking yet.
   const allTargets = data.search?.targets || [];
   const targets = allTargets.filter(t => t.position != null);
-  const pageOne = targets.filter(t => t.position <= 10.5);
+  // Page one is position 10 or better as printed to one decimal: 10.0
+  // is on it, 10.1 is not. The same test is used wherever page one is marked.
+  const pageOne = targets.filter(t => t.position < 10.05);
   const ofKey = allTargets.length === 1 ? 'your key search'
     : pageOne.length === allTargets.length ? `all ${allTargets.length} of your key searches`
     : `${pageOne.length} of your ${allTargets.length} key searches`;
@@ -107,7 +109,7 @@ export function buildStory(data) {
   const seen = new Set();
   const topClimbers = climbers.filter(t => !seen.has(t.keyword) && seen.add(t.keyword)).slice(0, 3);
   const nearly = [...targets, ...(data.search?.topQueries || []).map(q => ({ keyword: q.query, position: q.position, impressions: q.impressions }))]
-    .filter(t => t.position > 10.5 && t.position <= 16 && (t.impressions || 0) >= MIN_SHOWN)
+    .filter(t => t.position >= 10.05 && t.position <= 16 && (t.impressions || 0) >= MIN_SHOWN)
     .sort((a, b) => (b.impressions || 0) - (a.impressions || 0))[0] || null;
 
   // ---------- wins ----------

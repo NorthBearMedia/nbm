@@ -638,7 +638,7 @@ function summaryPage(ctx) {
     cells.push({ label: 'Times shown on Google', value: fmtBig(s.impressions), note: headlineNote(data, 'shown', s.impressions, ps.impressions) });
   }
   if (allTargets.length) {
-    const p1 = allTargets.filter(t => t.position != null && t.position <= 10.5).length;
+    const p1 = allTargets.filter(t => t.position != null && t.position < 10.05).length;
     cells.push({ label: 'Key searches on page one', value: String(p1), unit: `of ${allTargets.length}`, hint: 'Positions 1 to 10' });
   }
   if (cells.length < 4 && s && s.position) {
@@ -1053,7 +1053,7 @@ function ladder(doc, x, y, w, targets) {
       label(doc, 'Not showing yet', fx, cy - 3.5, { color: th.quiet, width: figW, align: 'right', size: 6 });
       return;
     }
-    const on1 = t.position <= 10.5;
+    const on1 = t.position < 10.05;
     const moved = t.movement != null && Math.abs(t.movement) >= 0.5 && t.prevPosition != null;
     if (moved) {
       const x1 = px(t.prevPosition), x2 = px(t.position);
@@ -1123,7 +1123,7 @@ function googleSection(ctx, y) {
       { label: 'Clicks', key: 'clicks', width: 56, align: 'right', format: fmtInt },
       { label: 'Times shown', key: 'impressions', width: 78, align: 'right', format: fmtInt },
       { label: 'Position', width: 98, align: 'right', headPad: 32, draw: (r, x, ry, w) => {
-        const on1 = r.position <= 10.5;
+        const on1 = r.position < 10.05;
         line(doc, r.position.toFixed(1), x, ry + 5.5, { font: 'semi', size: 9, color: th.fg, width: w - 32, align: 'right' });
         if (on1) {
           doc.rect(x + w - 26, ry + 5, 26, 10.5).fill(C.green);
@@ -1188,7 +1188,7 @@ function newGround(ctx, y) {
       fresh.forEach(q => {
         line(doc, q.query, x, ry + 5, { font: 'semi', size: 9, color: th.fg, width: cols[0].width - 8 });
         line(doc, fmtInt(q.impressions), x + cols[0].width, ry + 5, { size: 9, color: th.fg, width: cols[1].width, align: 'right' });
-        const on1 = q.position != null && q.position <= 10.5;
+        const on1 = q.position != null && q.position < 10.05;
         line(doc, q.position != null && isFinite(q.position) ? String(Math.max(1, Math.round(q.position))) : 'n/a', x + cols[0].width + cols[1].width, ry + 5,
           { font: 'semi', size: 9, color: on1 ? th.up : th.fg, width: cols[2].width, align: 'right' });
         ry += rowH;

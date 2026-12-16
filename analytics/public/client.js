@@ -149,7 +149,7 @@ function heroSection(d, ctx) {
   // showing the site for yet, the same way the written summary counts.
   const targets = d.search?.targets || [];
   if (s && targets.length) {
-    const p1 = targets.filter(t => t.position != null && t.position <= 10.5).length;
+    const p1 = targets.filter(t => t.position != null && t.position < 10.05).length;
     list.push(fig('Key searches on page one', `${p1}<small>of ${targets.length}</small>`, '<div class="fig-note">Google positions 1 to 10</div>', { color: 'white' }));
   } else if (s && s.position) {
     list.push(fig('Average Google position', s.position.toFixed(1), placesHtml(sp.position ? sp.position - s.position : null), { color: 'white' }));
@@ -349,7 +349,7 @@ function googleSection(d, ctx) {
   } else if (d.search.empty) {
     h += notice('No Google searches recorded yet', 'Your site is connected to Google Search Console, but Google has not recorded any searches leading to it in this period. As the site builds authority, the searches people find you with will appear here.');
   } else {
-    const where = s.position ? (s.position <= 10.5 ? 'page one, on average' : s.position <= 20.5 ? 'page two, on average' : 'beyond page two, on average') : '';
+    const where = s.position ? (s.position < 10.05 ? 'page one, on average' : s.position <= 20.5 ? 'page two, on average' : 'beyond page two, on average') : '';
     h += figs([
       fig('Clicks from Google', fmtBig(s.clicks), noteHtml(tr.clicks || countTrend(s.clicks, sp.clicks)), { color: 'green' }),
       fig('Times shown on Google', fmtBig(s.impressions), noteHtml(tr.shown || countTrend(s.impressions, sp.impressions)), { color: 'cyan' }),
@@ -386,8 +386,8 @@ function googleSection(d, ctx) {
             return `<div class="rung"><div class="rung-kw">${esc(t.keyword)}${exactTag(t)}</div>
               <div class="track"><span class="zone"></span><span class="tick" style="left:50%"></span><span class="tick" style="left:75%"></span>
                 ${moved ? `<span class="link" style="left:${Math.min(x, px).toFixed(1)}%;width:${Math.abs(px - x).toFixed(1)}%"></span><span class="ghost" style="left:${px.toFixed(1)}%"></span>` : ''}
-                <span class="dot${t.position <= 10.5 ? ' p1' : ''}" style="left:${x.toFixed(1)}%"></span></div>
-              <div class="rung-pos">${Math.max(1, Math.round(t.position))}<small>${t.position <= 10.5 ? 'page one' : t.position <= 20.5 ? 'page two' : 'page three+'}</small></div>
+                <span class="dot${t.position < 10.05 ? ' p1' : ''}" style="left:${x.toFixed(1)}%"></span></div>
+              <div class="rung-pos">${Math.max(1, Math.round(t.position))}<small>${t.position < 10.05 ? 'page one' : t.position <= 20.5 ? 'page two' : 'page three+'}</small></div>
               ${t.movement == null ? `<div class="mv">${t.prevPosition == null ? 'New' : ''}</div>` : placesHtml(t.movement, 'mv')}</div>`;
           }).join('')}
         </div>
@@ -409,7 +409,7 @@ function googleSection(d, ctx) {
             <td class="term">${esc(q.query)}</td>
             <td class="num" data-l="${Math.round(q.clicks) === 1 ? 'click' : 'clicks'}">${fmtInt(q.clicks)}</td>
             <td class="num hide-s">${fmtInt(q.impressions)}</td>
-            <td class="num"><span class="show-s">Position </span>${q.position.toFixed(1)}${q.position <= 10.5 ? '<span class="pg1 hide-s">Page one</span>' : ''}</td>
+            <td class="num"><span class="show-s">Position </span>${q.position.toFixed(1)}${q.position < 10.05 ? '<span class="pg1 hide-s">Page one</span>' : ''}</td>
             <td class="num">${mv(q)}</td></tr>`).join('')}
           </tbody></table></div>
         <p class="caption">Movement is places gained or lost on Google against ${esc(ctx.story?.period?.prev || 'the period before')}.</p>
