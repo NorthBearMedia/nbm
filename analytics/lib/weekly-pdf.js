@@ -180,7 +180,8 @@ function notesBlock(doc, x, y, w, data, d, bottom) {
 
 function smallPrint(data) {
   const exact = data.keywords.some(k => k.exact) ? ' A row marked EXACT is that one search on its own.' : '';
-  return [`Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.${exact}`, searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
+  const own = data.keywords.some(k => k.brand) ? ' The page one count leaves out searches for your own name.' : '';
+  return [`Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.${exact}${own}`, searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
 }
 
 function build(data, d) {

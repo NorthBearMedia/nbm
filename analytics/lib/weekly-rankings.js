@@ -167,6 +167,9 @@ export function scoreKeywords({ keywords, isBrand, cur, prev, curPages = [] }) {
     const page = [...shown].sort((x, y) => y[1] - x[1])[0]?.[0] || null;
     return {
       keyword: k.keyword, exact: k.exact,
+      // The business's own name: shown in the table, left out of the
+      // "x of y on page one" count, which is about being found by strangers.
+      brand: isBrand(k.keyword),
       position: a.position, prevPosition: b.position,
       // Places gained: positive means it moved up the page.
       movement: a.position != null && b.position != null ? b.position - a.position : null,
@@ -425,9 +428,11 @@ export function enquiryNote(data) {
 export function weeklyStory(data) {
   const s = data.search, p = data.period, name = data.site.clientName;
   const lastWeek = p.partial ? 'in the same days last week' : 'last week';
-  const total = data.keywords.length;
+  // Ranking first for your own name is not news, so it is not counted.
+  const counted = data.keywords.filter(k => !k.brand);
+  const total = counted.length;
   const showing = data.keywords.filter(k => k.position != null);
-  const pageOne = data.keywords.filter(onPageOne);
+  const pageOne = counted.filter(onPageOne);
   const lines = [];
 
   let lead = `The website had ${n0(s.clicks)} click${s.clicks === 1 ? '' : 's'} from Google ${p.partial ? 'so far this week' : 'this week'}`;
