@@ -182,13 +182,16 @@ export async function gatherReportData(site, start, end, opts = {}) {
     }
     if (!data.ga4 && site.ga4_property_id) {
       const pid = site.ga4_property_id;
-      const [overview, prevOverview, timeseries, topPages, channels, devices] = await Promise.all([
+      const [overview, prevOverview, timeseries, topPages, channels, devices, prevDays] = await Promise.all([
         attempt('Analytics overview', warnings, () => ga4.fetchOverview(pid, start, end)),
         attempt('Analytics comparison', warnings, () => ga4.fetchOverview(pid, prev.start, prev.end)),
         attempt('Analytics daily traffic', warnings, () => ga4.fetchTimeseries(pid, start, end)),
         attempt('Analytics top pages', warnings, () => ga4.fetchTopPages(pid, start, end)),
         attempt('Analytics channels', warnings, () => ga4.fetchChannels(pid, start, end)),
         attempt('Analytics devices', warnings, () => ga4.fetchDevices(pid, start, end)),
+        // Only to learn the first day of the period before that had a
+        // visit (see the partly-tracked check further down). Never fatal.
+        ga4.fetchTimeseries(pid, prev.start, prev.end).catch(() => []),
       ]);
       // GA4 answers all-zeros (not an error) for a property whose tag was
       // never installed — treat that as "not recording" rather than send a
@@ -201,7 +204,11 @@ export async function gatherReportData(site, start, end, opts = {}) {
       // copy (localhost): those hits are not the client's visitors.
       const wrongProperty = integrity.ga?.status === 'mismatch' || integrity.ga?.status === 'dev-only';
       if (wrongProperty) warnings.push(`Analytics: property carries traffic for ${(integrity.ga.hosts || []).join(', ')}, not this site — excluded from the report.`);
-      if (overview && !dead && !wrongProperty) data.ga4 = { sourceLabel: 'Google Analytics', overview, prevOverview, timeseries: timeseries || [], topPages: topPages || [], channels: channels || [], devices: devices || [] };
+      if (overview && !dead && !wrongProperty) data.ga4 = { sourceLabel: 'Google Analytics', overview, prevOverview, timeseries: timeseries || [], topPages: topPages || [], channels: channels || [], devices: devices || [],
+        // Analytics returns a row for every day, zeros included, so the
+        // first day WITH a visit is the one that counts. Fathom's block
+        // carries the same field (fathom.js).
+        prevFirstDay: (prevDays || []).filter(t => Number(t.sessions) > 0).map(t => t.date).sort()[0] || null };
       // Google Analytics is only the better source when it reaches further
       // back than Fathom does. On a new site both begin on the day the
       // tracking code went on, so Analytics covers no more of the period,
