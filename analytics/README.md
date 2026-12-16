@@ -39,6 +39,14 @@ signs admin login cookies. Without it Pulse generates one on first boot
 and keeps it in the database on the volume. Changing it signs every
 browser out.
 
+Recommended: `PULSE_SECRET_KEY` (a random string of 32 or more
+characters). With it set, the keys and passwords saved in Settings (the
+Google key, the email password, Anthropic, Hostinger, Fathom, PageSpeed
+and Bright Data keys, Clarity tokens) are stored encrypted in the
+database and in every backup of it. Keep a copy in a password manager:
+without the same key those saved values cannot be read and have to be
+entered again.
+
 …and **attach a Volume** mounted at `/data` with env `DATA_DIR=/data`
 (without it the database and PDFs are wiped on each deploy). Railway
 gives you a URL — open it, log in.

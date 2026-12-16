@@ -2,7 +2,7 @@
 // The API only exposes the last 1–3 days (max 10 calls/project/day), so a
 // daily sync job stores each day's numbers in clarity_snapshots and reports
 // aggregate over the stored history.
-import db, { getSetting, setSetting } from '../database.js';
+import db, { getSetting, setSetting, openSecret } from '../database.js';
 import { addDays, todayISO } from './dates.js';
 import { config } from '../config.js';
 
@@ -92,7 +92,7 @@ const READINGS = [
 
 export function findProjectsFromTokens() {
   const sites = db.prepare("SELECT id, domain, clarity_project_id AS project, clarity_api_token AS token FROM sites WHERE active = 1 AND clarity_api_token != ''").all()
-    .map(s => ({ ...s, claims: claimsOf(s.token) })).filter(s => s.claims && typeof s.claims === 'object');
+    .map(s => ({ ...s, claims: claimsOf(openSecret(s.token)) })).filter(s => s.claims && typeof s.claims === 'object');
   const known = sites.filter(s => s.project), blank = sites.filter(s => !s.project);
   if (!blank.length || known.length < 5) return [];
   let rule = null;
@@ -243,7 +243,9 @@ export function dayBefore(twoDays, lastDay) {
 // day that is already stored, and it does not attempt the recovery below,
 // which needs a true yesterday to take away.
 export async function syncSite(site, now = new Date(), { force = false } = {}) {
-  const token = site.clarity_api_token;
+  // The token is stored encrypted (database.js). The stored form is what
+  // other rows are matched on; the opened one is what Clarity is sent.
+  const token = openSecret(site.clarity_api_token);
   if (!token) return { skipped: true };
   const onTime = nearMidnight(now);
   if (!onTime && !force) return { skipped: true, outsideWindow: true };
@@ -257,7 +259,7 @@ export async function syncSite(site, now = new Date(), { force = false } = {}) {
     : [...payload, { metricName: 'PulseNote', information: [{ approximate: true, window: 'last 24 hours', fetchedAt: now.toISOString() }] }]);
   const result = extra => ({ synced: true, date, ...(onTime ? {} : { approximate: true }), ...extra });
 
-  const others = db.prepare('SELECT id, domain FROM sites WHERE active = 1 AND clarity_api_token = ? AND id != ?').all(token, site.id);
+  const others = db.prepare('SELECT id, domain FROM sites WHERE active = 1 AND clarity_api_token = ? AND id != ?').all(site.clarity_api_token, site.id);
   const group = [site, ...others];
 
   // The day before yesterday is only "missed" for a site that was being
