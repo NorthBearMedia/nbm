@@ -141,7 +141,7 @@ function moversBlock(doc, x, y, w, data, d, draw) {
     if (draw) {
       const color = m.rose ? th.up : th.faint;
       arrow(doc, x, y + (rowH - 5) / 2 - 1.5, m.rose, color);
-      const move = `${m.rose ? 'Up' : 'Down'} ${Math.abs(m.movement).toFixed(1)} to ${m.position.toFixed(1)}`;
+      const move = `${m.rose ? 'Up' : 'Down'} ${Math.abs(m.movement).toFixed(1)} to position ${m.position.toFixed(1)}`;
       doc.font('med').fontSize(d.body - 0.5);
       const mw = doc.widthOfString(move);
       line(doc, m.query, x + 11, y + 1.5, { font: 'semi', size: d.body, color: th.fg, width: w - 11 - mw - 10 });
