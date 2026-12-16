@@ -398,7 +398,7 @@ export async function gatherGoogleWatch(site, opts = {}) {
       keyword: k.keyword, exact: k.exact,
       now: a, before: b, earlier: of(windows.earlier),
       direction: directionOf(a, b, prior),
-      pageOne: a.position != null && a.position <= 10.5,
+      pageOne: a.position != null && a.position < 10.05,
       strip: stripDays.map(d => { const x = roll(rows.filter(r => r.date === d)); return { date: d, label: dayName(d), shown: x.shown, clicks: x.clicks, position: x.position }; }),
       lastSeen: lastDate ? { date: lastDate, label: dayName(lastDate), position: roll(rows.filter(r => r.date === lastDate)).position } : null,
       page: pageUrl ? pageLabel(pageUrl, site) : null,
