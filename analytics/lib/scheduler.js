@@ -7,10 +7,11 @@ import { readdirSync, statSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import db, { backupDatabase, getSetting, setSetting } from '../database.js';
 import { config } from '../config.js';
-import { runReport } from './reporter.js';
+import { runReport, sendLink } from './reporter.js';
 import { syncSite, shareTokens, findProjectsFromTokens, joinSharedIfEmpty } from './clarity.js';
 import { nextRunAt, addDays, todayISO } from './dates.js';
-import { runRound, runDailyChecks, ensureFeedToken } from './monitor.js';
+import { runRound, runDailyChecks, ensureFeedToken, sendAlert } from './monitor.js';
+import { getAppUrl } from './runtime-config.js';
 
 function nowStamp() {
   // "YYYY-MM-DD HH:mm" in the configured timezone — same format as next_report_at
@@ -38,6 +39,77 @@ export function initialiseSchedules() {
   }
 }
 
+// ── Telling the owner when a report goes wrong ──────────────────────────
+// An alert is written down before it is emailed, so one that cannot be
+// sent (the mailbox being down is a common reason a report fails) is not
+// lost: every hourly run tries again to send whatever is still waiting.
+// Each alert has its own key and goes out once.
+function waitingAlerts() {
+  try { return JSON.parse(getSetting('report_alerts_pending') || '[]'); } catch { return []; }
+}
+export async function flushOwnerAlerts() {
+  const left = [];
+  for (const a of waitingAlerts()) {
+    try { await sendAlert(a.key, a.subject, a.text, { once: true }); }
+    catch (e) { left.push(a); console.error(`[alerts] could not email "${a.subject}": ${e.message}`); }
+  }
+  setSetting('report_alerts_pending', JSON.stringify(left.slice(-50)));
+  return left.length;
+}
+export async function tellOwner(key, subject, lines) {
+  setSetting('report_alerts_pending', JSON.stringify([...waitingAlerts().filter(a => a.key !== key), { key, subject, text: lines.join('\n') }]));
+  return flushOwnerAlerts();
+}
+
+// One email a day listing every held report that is still waiting. A
+// report is left off once it is released, or once a later report for the
+// same site has gone to the client. A report held today is left for
+// tomorrow: its own email has only just arrived. Called on every hourly
+// run from 08:00; sendAlert lets it through once a day, so a morning when
+// the mailbox is down still gets its reminder later that day.
+export function heldReports() {
+  return db.prepare(`SELECT r.id, r.pdf_path, r.period_label, r.sent_to, r.error, r.created_at, s.client_name
+    FROM reports r JOIN sites s ON s.id = r.site_id
+    WHERE r.status = 'sent' AND r.sent_to LIKE 'HELD→%' AND s.active = 1 AND date(r.created_at) < date('now')
+      AND NOT EXISTS (SELECT 1 FROM reports n WHERE n.site_id = r.site_id AND n.id > r.id AND n.status = 'sent'
+        AND n.sent_to NOT LIKE 'HELD→%' AND n.sent_to NOT LIKE 'TEST→%')
+    ORDER BY r.created_at`).all();
+}
+export async function sendHeldReminder() {
+  const held = heldReports();
+  if (!held.length) return { sent: false, reason: 'nothing held' };
+  const lines = [held.length === 1 ? 'One report is held and has not gone to the client:' : `${held.length} reports are held and have not gone to their clients:`, ''];
+  for (const r of held) {
+    const days = Math.max(1, Math.floor((Date.now() - Date.parse(`${r.created_at.replace(' ', 'T')}Z`)) / 86400_000));
+    const url = r.pdf_path ? sendLink(r.pdf_path) : '';
+    lines.push(`${r.client_name} (${r.period_label})`,
+      `Held ${days} day${days === 1 ? '' : 's'} ago. Would go to ${r.sent_to.replace(/HELD→/g, '')}.`);
+    if (r.error) lines.push(`Why: ${String(r.error).slice(0, 300)}`);
+    lines.push(url ? `Send it: ${url}` : 'Send it from Pulse: open the site, then History.', '');
+  }
+  lines.push('This reminder comes once a day until each report is sent, or a newer report for that site goes to the client.');
+  // The alert's name carries today's date, so each day is its own alert:
+  // one reminder today (however many hourly runs call this), and another
+  // tomorrow, for as long as anything is still held.
+  return sendAlert(`held-reminder:${todayISO()}`, held.length === 1 ? `HELD REPORT still waiting: ${held[0].client_name}` : `${held.length} HELD REPORTS still waiting`, lines.join('\n'), { once: true });
+}
+
+// The hourly run: reports that are due, then any alert still waiting, then
+// the day's reminder of held reports. A fault in the run itself is told to
+// the owner too, once a day.
+export async function hourlyRun() {
+  try {
+    await sendDueReports();
+  } catch (e) {
+    console.error('[scheduler]', e);
+    await tellOwner(`scheduler-crash:${todayISO()}`, 'Pulse: the report scheduler hit a fault',
+      ['The hourly run that sends scheduled reports stopped with an error, so reports due this hour may not have gone.', '',
+        `Error: ${String(e?.message || e).slice(0, 500)}`, '', 'It runs again next hour. If this keeps arriving, it needs looking at.']).catch(() => {});
+  }
+  await flushOwnerAlerts().catch(e => console.error('[alerts]', e.message));
+  if (Number(nowStamp().slice(11, 13)) >= 8) await sendHeldReminder().catch(e => console.error(`[alerts] held reminder not sent: ${e.message}`));
+}
+
 export async function sendDueReports() {
   const now = nowStamp();
   // Sites without a contact email can't receive anything — skip rather
@@ -62,6 +134,19 @@ export async function sendDueReports() {
       } else {
         console.log(`[scheduler] ${site.client_name}: failed ${failsThisWeek} times this week — parked until next scheduled date`);
       }
+      // Tell the owner now. Before this, a failed report showed only in
+      // the admin console.
+      const next = db.prepare('SELECT next_report_at FROM sites WHERE id = ?').get(site.id)?.next_report_at || '';
+      const row = db.prepare(`SELECT id FROM reports WHERE site_id = ? AND status = 'failed' ORDER BY id DESC LIMIT 1`).get(site.id);
+      const base = getAppUrl();
+      await tellOwner(`report-failed:${row?.id || `${site.id}:${now}`}`, `REPORT FAILED: ${site.client_name} (${result.periodText || 'scheduled report'})`, [
+        `The scheduled report for ${site.client_name} did not send. Nothing has gone to ${site.contact_emails}.`, '',
+        `Why: ${String(result.error || 'no reason was given').slice(0, 600)}`, '',
+        failsThisWeek < 4
+          ? `Pulse will try again on ${next}. This is failure ${failsThisWeek} of 4 this week.`
+          : `It has now failed ${failsThisWeek} times this week, so Pulse has stopped retrying. The next try is the normal date, ${next}. To send it sooner, fix the cause and send it from the site's card in Pulse.`,
+        ...(base ? ['', `Pulse: ${base}`] : []),
+      ]).catch(e => console.error(`[alerts] ${e.message}`));
     }
   }
   return due.length;
@@ -103,7 +188,7 @@ export function pruneOrphanReports() {
 
 export function startScheduler() {
   initialiseSchedules();
-  cron.schedule('5 * * * *', () => sendDueReports().catch(e => console.error('[scheduler]', e)), { timezone: config.timezone, noOverlap: true });
+  cron.schedule('5 * * * *', () => hourlyRun().catch(e => console.error('[scheduler]', e)), { timezone: config.timezone, noOverlap: true });
   // Clarity's API only exposes yesterday, so a day the 03:40 run is missed
   // (redeploy, API blip) would be a permanent hole — the 13:40 pass and the
   // boot catch-up are second and third chances at the same snapshot.
