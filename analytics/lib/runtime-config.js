@@ -3,7 +3,7 @@
 // be configured via environment is ADMIN_PASSWORD — everything else can be
 // done from the browser.
 import { config } from '../config.js';
-import { getSetting, setSetting } from '../database.js';
+import { getSetting, setSetting, secretsState } from '../database.js';
 
 function pick(settingKey, envValue) {
   const v = getSetting(settingKey);
@@ -106,6 +106,8 @@ export function getDeliveryMode() {
   return pick('delivery_mode', 'test') === 'live' ? 'live' : 'test';
 }
 
+const LOCKED = 'Keys and passwords cannot be saved just now: PULSE_SECRET_KEY in Railway is missing or is not the key this database was encrypted with. Put the right key back, redeploy, then save again.';
+
 export function saveGoogleServiceAccount(json) {
   let parsed;
   try { parsed = typeof json === 'string' ? JSON.parse(json) : json; }
@@ -113,6 +115,7 @@ export function saveGoogleServiceAccount(json) {
   if (parsed?.type !== 'service_account' || !parsed.client_email || !parsed.private_key) {
     throw new Error('That JSON isn\'t a service account key — it should contain "type": "service_account", a client_email and a private_key.');
   }
+  if (secretsState() === 'locked') throw new Error(LOCKED);
   setSetting('google_service_account_json', JSON.stringify(parsed));
   return parsed;
 }
@@ -121,6 +124,7 @@ const SETTING_KEYS = ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smt
 const KEEP_IF_BLANK = new Set(['smtp_pass', 'hostinger_api_token', 'fathom_api_token', 'anthropic_api_key', 'pagespeed_api_key', 'brightdata_api_key']);
 
 export function saveSettings(body) {
+  if (secretsState() === 'locked' && [...KEEP_IF_BLANK].some(k => String(body[k] ?? '').trim())) throw new Error(LOCKED);
   for (const key of SETTING_KEYS) {
     if (body[key] === undefined) continue;
     const value = String(body[key] ?? '').trim();

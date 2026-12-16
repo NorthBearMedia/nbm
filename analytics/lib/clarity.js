@@ -2,7 +2,7 @@
 // The API only exposes the last 1–3 days (max 10 calls/project/day), so a
 // daily sync job stores each day's numbers in clarity_snapshots and reports
 // aggregate over the stored history.
-import db, { getSetting, setSetting } from '../database.js';
+import db, { getSetting, setSetting, openSecret } from '../database.js';
 import { addDays, todayISO } from './dates.js';
 
 const API_URL = 'https://www.clarity.ms/export-data/api/v1/project-live-insights';
@@ -91,7 +91,7 @@ const READINGS = [
 
 export function findProjectsFromTokens() {
   const sites = db.prepare("SELECT id, domain, clarity_project_id AS project, clarity_api_token AS token FROM sites WHERE active = 1 AND clarity_api_token != ''").all()
-    .map(s => ({ ...s, claims: claimsOf(s.token) })).filter(s => s.claims && typeof s.claims === 'object');
+    .map(s => ({ ...s, claims: claimsOf(openSecret(s.token)) })).filter(s => s.claims && typeof s.claims === 'object');
   const known = sites.filter(s => s.project), blank = sites.filter(s => !s.project);
   if (!blank.length || known.length < 5) return [];
   let rule = null;
@@ -171,7 +171,9 @@ const sharedFetch = new Map(); // token -> { date already fetched, failedAt }
 // Pull yesterday's numbers for one site and store them. Skips silently if
 // already snapshotted (so the scheduler can run safely more than once).
 export async function syncSite(site) {
-  const token = site.clarity_api_token;
+  // The token is stored encrypted (database.js). The stored form is what
+  // other rows are matched on; the opened one is what Clarity is sent.
+  const token = openSecret(site.clarity_api_token);
   if (!token) return { skipped: true };
   const date = addDays(todayISO(), -1);
   const has = id => db.prepare('SELECT id FROM clarity_snapshots WHERE site_id = ? AND snapshot_date = ?').get(id, date);
@@ -180,7 +182,7 @@ export async function syncSite(site) {
     'INSERT OR REPLACE INTO clarity_snapshots (site_id, snapshot_date, payload) VALUES (?, ?, ?)'
   ).run(id, date, JSON.stringify(payload));
 
-  const others = db.prepare('SELECT id, domain FROM sites WHERE active = 1 AND clarity_api_token = ? AND id != ?').all(token, site.id);
+  const others = db.prepare('SELECT id, domain FROM sites WHERE active = 1 AND clarity_api_token = ? AND id != ?').all(site.clarity_api_token, site.id);
   if (!others.length) {
     save(site.id, await fetchLiveInsights(token, 1));
     return { synced: true, date };

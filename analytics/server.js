@@ -6,7 +6,7 @@ import { dirname, join } from 'path';
 import { existsSync } from 'fs';
 
 import { config } from './config.js';
-import db, { newDashboardToken, setSetting, getSetting, freshDatabase } from './database.js';
+import db, { newDashboardToken, setSetting, getSetting, freshDatabase, sealSecret, openSecret, secretsState } from './database.js';
 import { setupStatus, saveSettings, saveGoogleServiceAccount, getAppUrl, getEmailBcc, getSmtp, getEmailFrom, getOwnerEmail, getRankKey, removeRankKey } from './lib/runtime-config.js';
 import { startScheduler, syncAllClarity } from './lib/scheduler.js';
 import { runReport, previewReportPdf, reportForSendLink, releaseBySendLink } from './lib/reporter.js';
@@ -226,6 +226,9 @@ app.get('/api/setup-status', requireAdmin, (req, res) => {
     // warning (a detached Railway volume looks exactly like a new install).
     failedReports7d: failed,
     freshDatabase,
+    // 'off' | 'on' | 'locked': whether saved keys and passwords are
+    // stored encrypted (database.js).
+    secrets: secretsState(),
   });
 });
 
@@ -373,6 +376,8 @@ function cleanSiteBody(body) {
   for (const f of SITE_FIELDS) {
     if (body[f] !== undefined) out[f] = String(body[f] ?? '').trim();
   }
+  // Stored encrypted, like the keys in Settings (database.js).
+  if (out.clarity_api_token) out.clarity_api_token = sealSecret(out.clarity_api_token);
   if (out.report_frequency && !['weekly', 'monthly', 'quarterly', 'none'].includes(out.report_frequency)) {
     out.report_frequency = 'monthly';
   }
@@ -669,7 +674,7 @@ app.post('/api/sites/:id/test-connections', requireAdmin, async (req, res) => {
     fathom: await check(site.fathom_site_id, () => fathom.gatherFathom(site.fathom_site_id, addDays(todayISO(), -8), addDays(todayISO(), -1))),
     ga4: await check(site.ga4_property_id, () => ga4.testConnection(site.ga4_property_id)),
     gsc: await check(site.gsc_site_url, () => gsc.testConnection(site.gsc_site_url)),
-    clarity: await check(site.clarity_api_token, () => clarity.testConnection(site.clarity_api_token)),
+    clarity: await check(site.clarity_api_token, () => clarity.testConnection(openSecret(site.clarity_api_token))),
   });
 });
 
