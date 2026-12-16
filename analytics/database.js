@@ -172,6 +172,10 @@ addColumnIfMissing('reports', 'client_email', "TEXT DEFAULT ''");
 // "What we did this week", written by the owner for a site on the weekly
 // rankings report: one item per line, printed as written.
 addColumnIfMissing('sites', 'weekly_notes', "TEXT DEFAULT ''");
+// The day enquiry counting (the Fathom events) was switched on for a
+// site, as YYYY-MM-DD. Blank means not written down: the weekly report
+// then goes by the first enquiry Fathom recorded, as it always has.
+addColumnIfMissing('sites', 'enquiry_since', "TEXT DEFAULT ''");
 // The ticket column is in the table's definition above; this adds it to a
 // rank_checks table made before the column existed.
 addColumnIfMissing('rank_checks', 'ticket', 'TEXT');

@@ -5,7 +5,7 @@ import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { getSmtp, getEmailFrom, getEmailBcc, getAppUrl, getOwnerEmail, getReplyTo } from './runtime-config.js';
-import { weeklyStory, weeklyCells, enquiryNote, spanText } from './weekly-rankings.js';
+import { weeklyStory, weeklyCells, enquiryNote, searchFiguresNote, spanText } from './weekly-rankings.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LOGO = join(__dirname, '..', 'public', 'assets', 'nbm-logo-light-trimmed.png');
@@ -253,7 +253,7 @@ function weeklyHtml(site, data, banner = '') {
   const story = weeklyStory(data), cells = weeklyCells(data), name = firstName(site);
   const intro = weeklyIntro(site, data);
   const dashUrl = `${getAppUrl()}/r/${site.dashboard_token}`;
-  const note = enquiryNote(data);
+  const note = [searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
   return `<!doctype html><html><body style="margin:0;padding:0;background:${PAPER};">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER};padding:24px 0;"><tr><td align="center">
     <table width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;">
@@ -310,7 +310,7 @@ function weeklyHtml(site, data, banner = '') {
 
 function weeklyText(site, data) {
   const story = weeklyStory(data), cells = weeklyCells(data), name = firstName(site);
-  const note = enquiryNote(data);
+  const note = [searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
   const lines = [
     name ? `Hi ${name},` : 'Hello,', '',
     `${weeklyIntro(site, data).join(' ').replace(/^h/, 'H')}`, '',

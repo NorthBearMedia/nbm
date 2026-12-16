@@ -135,7 +135,7 @@ async function runWeeklyReport(site, { trigger, period, ownerOnly, toClient }) {
   const week = period ? { start: period.start, end: period.end } : lastFullWeek();
   let periodText = spanText(week.start, week.end);
   try {
-    const data = await gatherWeeklyRankings(site, week.start, week.end);
+    const data = await gatherWeeklyRankings(site, week.start, week.end, { remember: true });
     periodText = data.period.text;
     if (data.search.empty) throw new Error('Google showed this site in no searches in the week, so there is nothing to report.');
     // The first weekly report a client receives says what it is.
