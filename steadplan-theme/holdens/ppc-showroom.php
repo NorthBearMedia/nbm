@@ -44,11 +44,11 @@ $orderby = isset($_GET['orderby']) ? $_GET['orderby'] : 'date';
 
 <section class="allResults" id="allVehicles">
     <div class="wrapper">
-        <div style="opacity:0;" class="filter">
+        <div class="filter">
             <h2 class="header1">Vehicle <span>Showroom</span></h2>
             <p class="subTitle1">All vehicles are in-stock and available to drive away today.</p>
         </div>
-        <div class="sort" style="opacity:0;transform:translateY(50px);">
+        <div class="sort">
             <h3>Sort by<svg height="18" width="30" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 51.6 29.8" style="enable-background:new 0 0 51.6 29.8" xml:space="preserve"><path d="m4.9 4.5 20.8 20.8L46.6 4.5" style="fill:none;stroke:#fff;stroke-width:3"></path></svg></h3>
          
             <form method="get" action="<?php echo esc_url($_SERVER['REQUEST_URI']); ?>">
@@ -95,7 +95,7 @@ $orderby = isset($_GET['orderby']) ? $_GET['orderby'] : 'date';
             $query = new WP_Query($args);
 
             if ($query->have_posts()): ?>
-            <div class="bottomSection" style="opacity:0;transform:translateY(50px);">                
+            <div class="bottomSection">                
                 <div class="filterOptions" style="overflow:hidden;">
                     <h3>Filter<svg height="18" width="30" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 51.6 29.8" style="enable-background:new 0 0 51.6 29.8" xml:space="preserve"><path d="m4.9 4.5 20.8 20.8L46.6 4.5" style="fill:none;stroke:#fff;stroke-width:3"></path></svg></h3>
                     <?php echo do_shortcode('[fe_widget]'); ?>

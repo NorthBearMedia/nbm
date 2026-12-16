@@ -33,10 +33,6 @@
                         <li>Sun: Closed</li>
                     </ul>
                 </div>
-                <div class="rating">
-                    <h5>Rating</h5>
-                    <p>5 stars here</p>
-                </div>
                 <div class="contactButtons">
                     <a class="call" href="tel:00441282611616"><span>Call Us</span> <svg xmlns="http://www.w3.org/2000/svg" width="17.734" height="17.734" viewBox="0 0 17.734 17.734"><path d="M12.867,4,11.3,5.563l6.185,6.2H4v2.217H17.489l-6.185,6.2,1.563,1.563,8.867-8.867Z" transform="translate(-4 -4)" fill="#fff"/></svg></a>
                     <a class="email" href="mailto:sales@steadplan.co.uk"><span>Email</span> <svg xmlns="http://www.w3.org/2000/svg" width="17.734" height="17.734" viewBox="0 0 17.734 17.734"><path d="M12.867,4,11.3,5.563l6.185,6.2H4v2.217H17.489l-6.185,6.2,1.563,1.563,8.867-8.867Z" transform="translate(-4 -4)" fill="#fff"/></svg></a>
@@ -87,8 +83,7 @@
     </section>
 </footer>
 
-<script src="<?php echo get_template_directory_uri(); ?>/js/lib/gsap.min.js"></script>
-<script src="<?php echo get_template_directory_uri(); ?>/js/lib/ScrollTrigger.min.js"></script>
+<?php // NBM 1.5.0: gsap and ScrollTrigger are enqueued once in the head (functions.php); these second copies are gone. ?>
 <script>
 
 gsap.registerPlugin(ScrollTrigger);
@@ -110,23 +105,8 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    const splitTitle = new SplitType(".revealTitle");
-
-    gsap.set('.char:not(.cheese .char)', { opacity: 0, y: 120 }); // Initial state of items, hidden and positioned off-screen
-
-    ScrollTrigger.batch('.char:not(.cheese .char)', {
-        onEnter: batch => {
-            gsap.to(batch, {
-                opacity: 1,
-                y: 0,
-                stagger: 0.05,
-                duration: 0.4
-            });
-        },
-        start: 'top 99%', // Adjust the threshold as per your needs
-        end: '+=10', // Adjust the distance after which the animation should stop
-        once: true // Animation will only trigger once when entering the screen
-    });
+    // NBM 1.5.0: headings are no longer split into letters, hidden and faded in one by one.
+    // They show straight away (the reveal held back the largest text on the page by seconds).
 
 });
 

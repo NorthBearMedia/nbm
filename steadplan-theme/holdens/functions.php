@@ -125,22 +125,13 @@ add_action('init', 'remove_header_info');
 add_filter('the_generator', '__return_false');
 
 // Disable ping back scanner
-add_filter('wp_xmlrpc_server_class', '__return_false');
+// NBM 1.5.0: the 'wp_xmlrpc_server_class' => false filter made xmlrpc.php crash with a 500.
+// XML-RPC stays switched off here, and .htaccess now blocks xmlrpc.php outright (403).
 add_filter('xmlrpc_enabled', '__return_false');
 
 
-// Remove unnecessary feeds
-function fb_disable_feed() {
-    wp_die( __('No feed available, please visit our <a href="'. get_bloginfo('url') .'">homepage</a>!') );
-}
-
-add_action('do_feed', 'fb_disable_feed', 1);
-add_action('do_feed_rdf', 'fb_disable_feed', 1);
-add_action('do_feed_rss', 'fb_disable_feed', 1);
-add_action('do_feed_rss2', 'fb_disable_feed', 1);
-add_action('do_feed_atom', 'fb_disable_feed', 1);
-add_action('do_feed_rss2_comments', 'fb_disable_feed', 1);
-add_action('do_feed_atom_comments', 'fb_disable_feed', 1);
+// NBM 1.5.0: the feeds were switched off with wp_die(), which answered /feed/ with a 500 error
+// page. The normal WordPress feeds (news posts) are back.
 
 // Remove xpingback header
 function remove_x_pingback($headers) {
@@ -1748,7 +1739,7 @@ function nbm_branch_pages() {
 // Titles and descriptions for the pages that carry the most search weight.
 add_filter( 'wpseo_title', function ( $title ) {
     if ( is_front_page() ) {
-        return 'MAN TGE Vans for Sale in Leeds, Burnley & Rochdale | Steadplan';
+        return nbm_front_title();
     }
     if ( is_post_type_archive( 'vehicle' ) ) {
         // 1.4.2: live count and lowest price, e.g. "MAN Vans for Sale | 43 in Stock from £26,495 + VAT".
@@ -1768,7 +1759,7 @@ add_filter( 'wpseo_title', function ( $title ) {
 }, 40 );
 add_filter( 'wpseo_metadesc', function ( $desc ) {
     if ( is_front_page() ) {
-        return "New and used MAN TGE vans for sale from one of the UK's leading MAN dealers, with branches in Leeds, Burnley and Rochdale. Leasing, conversions and servicing too.";
+        return nbm_front_desc();
     }
     $b = nbm_branch_pages();
     if ( is_page() && isset( $b[ get_queried_object_id() ] ) ) {
@@ -2143,7 +2134,9 @@ function nbm_hero_video_loader() {
         . 'function go(){var v=r.querySelector(".vimeoVid."+(q.matches?"desktopVid":"mobileVid"));'
         . 'if(v&&!v.getAttribute("src")&&v.getAttribute("data-src")){v.src=v.getAttribute("data-src");v.muted=true;'
         . 'var p=v.play();if(p&&p.catch){p.catch(function(){});}}}'
-        . 'go();if(q.addEventListener){q.addEventListener("change",go);}else if(q.addListener){q.addListener(go);}})();</script>';
+        // NBM 1.5.0: start the video only once the page has finished loading; the poster shows until then.
+        . 'function start(){go();if(q.addEventListener){q.addEventListener("change",go);}else if(q.addListener){q.addListener(go);}}'
+        . 'if(document.readyState==="complete"){setTimeout(start,300);}else{window.addEventListener("load",function(){setTimeout(start,300);});}})();</script>';
 }
 
 // Blog posts: the post title is the page's H1, so headings typed as H1 inside a post
@@ -2721,3 +2714,66 @@ function nbm_vehicle_more_section( $post_id ) {
         . '<p class="lead">Similar new and used vans in stock now at Steadplan Leeds, Burnley and Rochdale.</p>'
         . $cards . '<div class="nbm-more-links">' . $btns . '</div></div></section>';
 }
+
+// ═══ NBM 1.5.0: step-one SEO fixes ═══════════════════════════════════════════
+
+// 2. Sitemap and duplicates.
+// colour-sitemap.xml was listed in the index but returned 404. /category/article/ is the only
+// category and lists the same posts as /news/. The cab-type and fuel-type pages repeat the
+// body-type pages and nothing links to them. None of these belong in the sitemap.
+add_filter( 'wpseo_sitemap_exclude_taxonomy', function ( $exclude, $taxonomy ) {
+    return in_array( $taxonomy, array( 'colour', 'category', 'cab_type', 'fuel_type' ), true ) ? true : $exclude;
+}, 12, 2 );
+
+/** Body-type pages with one van or none: out of the sitemap until there is more stock. */
+add_filter( 'wpseo_exclude_from_sitemap_by_term_ids', function ( $ids ) {
+    $terms = get_terms( array( 'taxonomy' => 'body_type', 'hide_empty' => false ) );
+    foreach ( is_array( $terms ) ? $terms : array() as $t ) {
+        if ( (int) $t->count <= 1 ) { $ids[] = (int) $t->term_id; }
+    }
+    return $ids;
+} );
+
+// Cab-type and fuel-type pages always, and any vehicle filter page showing one van or none
+// (chassis cab, crew van, motorhome, pickup and the like), stay out of Google. Thin pages come
+// back by themselves once they list two or more vans.
+add_filter( 'wpseo_robots', function ( $robots ) {
+    if ( is_tax( array( 'cab_type', 'fuel_type' ) ) ) { return 'noindex, follow'; }
+    if ( is_tax( nbm_vehicle_taxonomies() ) ) {
+        $t = get_queried_object();
+        if ( isset( $t->count ) && (int) $t->count <= 1 ) { return 'noindex, follow'; }
+    }
+    return $robots;
+}, 21 );
+
+/** /category/article/ points Google at /news/, page for page. */
+function nbm_news_url( $paged = 1 ) {
+    $pid  = (int) get_option( 'page_for_posts' );
+    $news = $pid ? get_permalink( $pid ) : home_url( '/news/' );
+    return $paged > 1 ? trailingslashit( $news ) . 'page/' . (int) $paged . '/' : $news;
+}
+add_filter( 'wpseo_canonical', function ( $canonical ) {
+    if ( is_category( 'article' ) ) { return nbm_news_url( max( 1, (int) get_query_var( 'paged' ) ) ); }
+    return $canonical;
+} );
+
+// 4. Homepage structured data and share tags still had the 2023 title, description and date.
+/** The homepage's title and description, used for the page, its structured data and share tags. */
+function nbm_front_title() { return 'MAN TGE Vans for Sale in Leeds, Burnley & Rochdale | Steadplan'; }
+function nbm_front_desc() { return "New and used MAN TGE vans for sale from one of the UK's leading MAN dealers, with branches in Leeds, Burnley and Rochdale. Leasing, conversions and servicing too."; }
+// When the homepage's own content last changed (its heading and copy are set in the theme now).
+if ( ! defined( 'NBM_HOME_MODIFIED' ) ) { define( 'NBM_HOME_MODIFIED', '2026-12-16T12:00:00+00:00' ); }
+add_filter( 'wpseo_schema_webpage', function ( $data ) {
+    if ( is_front_page() ) {
+        $data['name']         = nbm_front_title();
+        $data['description']  = nbm_front_desc();
+        $data['dateModified'] = NBM_HOME_MODIFIED;
+    }
+    return $data;
+} );
+add_filter( 'wpseo_opengraph_title', function ( $t ) { return is_front_page() ? nbm_front_title() : $t; } );
+add_filter( 'wpseo_opengraph_desc', function ( $d ) { return is_front_page() ? nbm_front_desc() : $d; } );
+add_filter( 'wpseo_frontend_presentation', function ( $p ) {
+    if ( is_front_page() && is_object( $p ) ) { $p->open_graph_article_modified_time = NBM_HOME_MODIFIED; }
+    return $p;
+} );
