@@ -1,12 +1,11 @@
 // The client report: an A4 portrait PDF drawn with PDFKit (pure JS, no
 // headless browser), set in the North Bear brand: Archivo condensed
-// headlines, Martian Mono labels, ink and paper surfaces, teletext-style
-// page tags (P100, P200 ...).
+// headlines, Martian Mono labels, ink and paper surfaces.
 //
-// Page 1 (P100) is the whole story on one dark page: the verdict, the
+// Page 1 is the whole story on one dark page: the verdict, the
 // headline numbers, the long view and what went well. The pages after it
-// flow section by section on paper: where we go from here (P200),
-// visitors (P300), Google (P400), behaviour and health (P500).
+// flow section by section on paper: where we go from here, visitors,
+// Google, behaviour and health.
 //
 // Rules this file keeps, each learned on a real client report:
 //  - A change only gets a colour when it is big enough to mean something
@@ -246,7 +245,6 @@ function newPage(ctx, fromY) {
   doc.image(LOGO, M, 9, { height: 28 });
   blocks(doc, A4.w - M, 20, 6, [C.green, C.cyan, C.yellow]);
   label(doc, `${data.site.clientName} // ${periodText(data)}`, M + 80, 20, { color: C.mutedD, width: CW - 80 - 40, align: 'right' });
-  ctx.tags.push(ctx.tag);
   return TOP;
 }
 
@@ -255,20 +253,17 @@ function room(ctx, y, need) {
   return y + need <= LIMIT ? y : newPage(ctx, y);
 }
 
-// Section opener: heavy rule, teletext page number block, condensed
+// Section opener: heavy rule, green block, condensed
 // headline, optional standfirst. `need` is the height of the first block
 // of the section, so a headline is never left alone at the foot of a page.
-function opener(ctx, y, code, title, standfirst, need = 150) {
+function opener(ctx, y, title, standfirst, need = 150) {
   const { doc } = ctx;
   const sfH = standfirst ? paraH(doc, standfirst, { size: 9.5, width: span(9), lineGap: 2.5 }) + 8 : 0;
   const from = y;
   if (y > TOP + 1) y += ctx.d.openerGap;
-  ctx.tag = code;
   if (y + 44 + sfH + need > LIMIT) y = newPage(ctx, from);
-  if (y <= TOP + 1) ctx.tags[ctx.tags.length - 1] = code;
   doc.rect(M, y, CW, 2).fill(C.text);
   doc.rect(M, y + 12, 38, 18).fill(C.green);
-  label(doc, code, M, y + 12 + (18 - 7 * MONO_H) / 2 - 7 * MONO_OFF, { font: 'monoM', size: 7, color: C.ink, width: 38, align: 'center', spacing: 0.6 });
   display(doc, title, M + 48, y + 12 + (18 - 26 * CAP_H) / 2, 26, C.text, { width: CW - 48 });
   y += 42;
   if (standfirst) {
@@ -563,7 +558,7 @@ function trackingStart(data) {
 }
 
 // ================================================================
-// P100: the summary page
+// the summary page
 // ================================================================
 function summaryPage(ctx) {
   const { doc, data } = ctx;
@@ -577,11 +572,9 @@ function summaryPage(ctx) {
   const ps = s ? data.search.prevSummary || {} : {};
 
   doc.rect(0, 0, A4.w, A4.h).fill(C.ink);
-  ctx.tags.push('P100');
 
   // Masthead
-  label(doc, 'P100', M, 26, { color: C.green, font: 'monoM' });
-  label(doc, 'North Bear Pulse // Website report', M + 34, 26, { color: th.faint });
+  label(doc, 'North Bear Pulse // Website report', M, 26, { color: th.faint });
   label(doc, `Prepared ${formatDate(new Date().toISOString().slice(0, 10))}`, M + CW / 2, 26, { color: th.faint, width: CW / 2, align: 'right' });
   hRule(doc, M, 41, CW, th.rule);
   doc.image(LOGO, M, 54, { height: 44 });
@@ -752,7 +745,7 @@ function summaryPage(ctx) {
 }
 
 // ================================================================
-// P200: where we go from here
+// where we go from here
 // ================================================================
 function nextStepsSection(ctx, y) {
   const { doc, data } = ctx;
@@ -795,7 +788,7 @@ function nextStepsSection(ctx, y) {
   const start = y > TOP + 1 ? y + ctx.d.openerGap : y;
   const pd = PADS.find(c => start + total(c) <= LIMIT) || (TOP + total(PADS[0]) <= LIMIT ? PADS[0] : PADS.find(c => TOP + total(c) <= LIMIT) || PADS[2]);
 
-  y = opener(ctx, y, 'P200', 'Where we go from here', null, Math.min(total(pd) - 46, 300));
+  y = opener(ctx, y, 'Where we go from here', null, Math.min(total(pd) - 46, 300));
   if (ins?.summary) {
     y += para(doc, ins.summary, M, y + 4, { font: 'reg', size: 11.5, width: span(11), lineGap: 3.5, color: th.fg }) + 4 + pd.sum;
   }
@@ -874,7 +867,7 @@ function nextStepsSection(ctx, y) {
 }
 
 // ================================================================
-// P300: visitors
+// visitors
 // ================================================================
 function visitorsSection(ctx, y) {
   const { doc, data } = ctx;
@@ -883,17 +876,17 @@ function visitorsSection(ctx, y) {
   const period = periodNoun(data.period.start, data.period.end);
 
   if (!ga?.overview) {
-    y = opener(ctx, y, 'P300', 'Your visitors', null, 80);
+    y = opener(ctx, y, 'Your visitors', null, 80);
     return noteBox(doc, y, 'Not connected yet', 'Visitor counting is not connected for this site yet. Once it is, visits, pages viewed and where people came from will appear here.');
   }
   if (ga.unreliable) {
-    y = opener(ctx, y, 'P300', 'Your visitors', null, 90);
+    y = opener(ctx, y, 'Your visitors', null, 90);
     return noteBox(doc, y, 'Visitor counter being reconnected',
       `Visitor tracking is being reconnected on this site, so the visit count is not complete yet and is left out rather than shown wrong. Google Search Console shows your site was found ${fmtInt(ga.independentTraffic)}+ times in this period, and the Google and behaviour figures in this report are fully live.`);
   }
 
   const o = ga.overview, p = ga.prevOverview || {};
-  y = opener(ctx, y, 'P300', 'Your visitors',
+  y = opener(ctx, y, 'Your visitors',
     `A visit is one trip to your website. Counted by ${ga.sourceLabel || 'your analytics'}; changes are against ${period.prev}.`, 110);
   const ppv = o.sessions ? o.screenPageViews / o.sessions : 0;
   const pppv = p.sessions ? p.screenPageViews / p.sessions : null;
@@ -1006,7 +999,7 @@ function aiStrip(ctx, y) {
 }
 
 // ================================================================
-// P400: Google
+// Google
 // ================================================================
 // The keyword ladder: one row per key search on a scale of Google
 // positions, with page one marked, a ring where it stood last period
@@ -1087,16 +1080,16 @@ function googleSection(ctx, y) {
   const sr = data.search;
 
   if (!sr?.summary) {
-    y = opener(ctx, y, 'P400', 'Found on Google', null, 80);
+    y = opener(ctx, y, 'Found on Google', null, 80);
     return noteBox(doc, y, 'Not connected yet', 'Google Search Console is not connected for this site yet. Once it is, your Google rankings and the searches people find you with will appear here.');
   }
   if (sr.empty) {
-    y = opener(ctx, y, 'P400', 'Found on Google', null, 90);
+    y = opener(ctx, y, 'Found on Google', null, 90);
     return noteBox(doc, y, 'Nothing recorded yet', 'Your site is connected to Google Search Console, but Google did not record any searches leading to it in this period. As the site builds authority this section will fill with the searches people find you with.');
   }
 
   const s = sr.summary, p = sr.prevSummary || {};
-  y = opener(ctx, y, 'P400', 'Found on Google',
+  y = opener(ctx, y, 'Found on Google',
     `How your website showed up in Google searches. Position is where you rank: lower is better, and 1 to 10 is page one. Changes are against ${period.prev}.`, 110);
   y = statRow(doc, th, M, y, CW, [
     { label: 'Clicks', value: fmtBig(s.clicks), note: headlineNote(data, 'clicks', s.clicks, p.clicks) },
@@ -1219,7 +1212,7 @@ function newGround(ctx, y) {
 }
 
 // ================================================================
-// P500: behaviour and health
+// behaviour and health
 // ================================================================
 function healthSection(ctx, y) {
   const { doc, data } = ctx;
@@ -1227,7 +1220,7 @@ function healthSection(ctx, y) {
   const cl = data.clarity, sh = data.siteHealth, up = data.uptime;
   const hasScores = sh && (sh.performance != null || sh.seo != null);
 
-  y = opener(ctx, y, 'P500', 'Behaviour and health', 'How people used the site once they arrived, how Google rates the build, and whether the site stayed up.', 110);
+  y = opener(ctx, y, 'Behaviour and health', 'How people used the site once they arrived, how Google rates the build, and whether the site stayed up.', 110);
 
   // How people used the site (Microsoft Clarity)
   const humans = cl ? (cl.humanSessions != null ? cl.humanSessions : cl.sessions) : 0;
@@ -1402,7 +1395,7 @@ function footers(ctx) {
     const color = dark ? '#8B9096' : C.muted;
     hRule(doc, M, FOOT_Y, CW, dark ? C.ruleD : C.ruleP);
     label(doc, 'North Bear Media // northbearmedia.co.uk // info@northbearmedia.co.uk', M, FOOT_Y + 10, { color, size: 6, width: CW * 0.7 });
-    label(doc, `${ctx.tags[i] || ''} // Page ${i + 1} of ${range.count}`, M + CW * 0.6, FOOT_Y + 10, { color, size: 6, width: CW * 0.4, align: 'right' });
+    label(doc, `Page ${i + 1} of ${range.count}`, M + CW * 0.6, FOOT_Y + 10, { color, size: 6, width: CW * 0.4, align: 'right' });
   }
 }
 
@@ -1426,10 +1419,9 @@ function build(data, d) {
   doc.on('data', c => chunks.push(c));
   const done = new Promise(resolve => doc.on('end', () => resolve(Buffer.concat(chunks))));
 
-  const ctx = { doc, data, d, tags: [], tag: 'P100', waste: 0, closingAlone: false, closingShort: false, extended: false };
+  const ctx = { doc, data, d, waste: 0, closingAlone: false, closingShort: false, extended: false };
   summaryPage(ctx);
 
-  ctx.tag = 'P200';
   let y = newPage(ctx);
   y = nextStepsSection(ctx, y);
   y = visitorsSection(ctx, y);
