@@ -3,7 +3,9 @@
 // be configured via environment is ADMIN_PASSWORD — everything else can be
 // done from the browser.
 import { config } from '../config.js';
-import { getSetting, setSetting } from '../database.js';
+import { getSetting, setSetting, secretsState } from '../database.js';
+
+const LOCKED = 'Keys and passwords cannot be saved just now: PULSE_SECRET_KEY in Railway is missing or is not the key this database was encrypted with. Put the right key back, redeploy, then save again.';
 
 function pick(settingKey, envValue) {
   const v = getSetting(settingKey);
@@ -113,6 +115,7 @@ export function saveGoogleServiceAccount(json) {
   if (parsed?.type !== 'service_account' || !parsed.client_email || !parsed.private_key) {
     throw new Error('That JSON isn\'t a service account key — it should contain "type": "service_account", a client_email and a private_key.');
   }
+  if (secretsState() === 'locked') throw new Error(LOCKED);
   setSetting('google_service_account_json', JSON.stringify(parsed));
   return parsed;
 }
@@ -126,6 +129,7 @@ export function saveSettings(body) {
     const value = String(body[key] ?? '').trim();
     // A blank secret field in the form means "keep the saved one".
     if (KEEP_IF_BLANK.has(key) && value === '') continue;
+    if (KEEP_IF_BLANK.has(key) && secretsState() === 'locked') throw new Error(LOCKED);
     setSetting(key, value);
     if (key === 'brightdata_api_key') setSetting('rank_check_off', 'false');
   }

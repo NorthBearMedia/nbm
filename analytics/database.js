@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHmac, createCipheriv, createDecipheriv } from 'crypto';
 import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'fs';
 import { join } from 'path';
 import { config } from './config.js';
@@ -194,14 +194,90 @@ export async function backupDatabase(prefix = 'hourly') {
   return true;
 }
 
+// ─── Secrets at rest ─────────────────────────────────────────────
+// Keys and passwords saved through Settings used to sit in this database
+// as plain text, and so in every backup of it. With PULSE_SECRET_KEY set
+// in the environment (never on the volume) they are stored encrypted, and
+// only getSetting / openSecret turn them back. Without it Pulse runs as
+// before and Settings says so.
+//
+// A stored secret reads "enc:v1:" + base64(iv, tag, ciphertext), AES-256
+// in GCM mode. The iv is made from the secret itself, so the same secret
+// always stores as the same text: clarity.js compares and groups Clarity
+// tokens inside SQL and that keeps working on the stored form.
+const SECRET_SETTINGS = new Set(['google_service_account_json', 'smtp_pass', 'anthropic_api_key', 'hostinger_api_token',
+  'fathom_api_token', 'pagespeed_api_key', 'brightdata_api_key', 'session_secret', 'release_secret', 'inject_script_token', 'monitor_feed_token']);
+const isSecretSetting = key => SECRET_SETTINGS.has(key) || key.startsWith('clarity_token_before_sharing_');
+const SEALED = 'enc:v1:';
+const CHECK_TEXT = 'north bear pulse';
+const masterKey = String(process.env.PULSE_SECRET_KEY || '').trim();
+if (masterKey && masterKey.length < 32) console.error('[secrets] PULSE_SECRET_KEY is shorter than 32 characters, so it is not being used. Stored secrets are NOT encrypted.');
+const encKey = masterKey.length >= 32 ? createHmac('sha256', masterKey).update('pulse-secrets-enc').digest() : null;
+const ivKey = encKey && createHmac('sha256', masterKey).update('pulse-secrets-iv').digest();
+
+export function openSecret(stored) {
+  const text = String(stored ?? '');
+  if (!text.startsWith(SEALED)) return text;
+  if (!encKey) return '';
+  try {
+    const raw = Buffer.from(text.slice(SEALED.length), 'base64url');
+    const d = createDecipheriv('aes-256-gcm', encKey, raw.subarray(0, 12));
+    d.setAuthTag(raw.subarray(12, 28));
+    return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8');
+  } catch { return ''; }
+}
+
+// 'off'    no key set, nothing encrypted.
+// 'on'     secrets are stored encrypted.
+// 'locked' this database holds encrypted secrets and the key is missing
+//          or is not the one they were stored with. They read as blank,
+//          and no secret is written until the right key is back, so a
+//          wrong key can never overwrite what the right one could open.
+const checkRow = db.prepare("SELECT value FROM settings WHERE key = 'secrets_check'").get()?.value || '';
+const secrets = checkRow ? (openSecret(checkRow) === CHECK_TEXT ? 'on' : 'locked') : (encKey ? 'on' : 'off');
+export const secretsState = () => secrets;
+if (secrets === 'locked') console.error('[secrets] PULSE_SECRET_KEY is missing or is not the key this database was encrypted with. Saved keys and passwords cannot be read until it is put right.');
+
+export function sealSecret(plain) {
+  const text = String(plain ?? '');
+  if (secrets !== 'on' || !text || text.startsWith(SEALED)) return text;
+  const iv = createHmac('sha256', ivKey).update(text).digest().subarray(0, 12);
+  const c = createCipheriv('aes-256-gcm', encKey, iv);
+  const body = Buffer.concat([c.update(text, 'utf8'), c.final()]);
+  return SEALED + Buffer.concat([iv, c.getAuthTag(), body]).toString('base64url');
+}
+
 export function getSetting(key) {
-  return db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
+  const value = db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value ?? null;
+  return value !== null && isSecretSetting(key) ? openSecret(value) : value;
 }
 
 export function setSetting(key, value) {
+  if (isSecretSetting(key)) {
+    if (secrets === 'locked') { console.error(`[secrets] ${key} was not saved: the secret key is missing or wrong`); return; }
+    value = sealSecret(value);
+  }
   db.prepare(`INSERT INTO settings (key, value, updated_at) VALUES (?, ?, datetime('now'))
               ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`)
     .run(key, String(value ?? ''));
+}
+
+// First boot with the key: encrypt what is already stored. A backup is
+// taken first (it rolls off with the hourly ones, so no plain copy is
+// kept for good). Values change form only; no row or column is removed.
+if (secrets === 'on') {
+  const settings = db.prepare("SELECT key, value FROM settings WHERE value != '' AND value NOT LIKE 'enc:v1:%'").all().filter(r => isSecretSetting(r.key));
+  const tokens = db.prepare("SELECT id, clarity_api_token AS token FROM sites WHERE clarity_api_token != '' AND clarity_api_token NOT LIKE 'enc:v1:%'").all();
+  if (settings.length || tokens.length) {
+    await backupDatabase();
+    db.pragma('secure_delete = ON');
+    db.transaction(() => {
+      for (const r of settings) db.prepare('UPDATE settings SET value = ? WHERE key = ?').run(sealSecret(r.value), r.key);
+      for (const t of tokens) db.prepare('UPDATE sites SET clarity_api_token = ? WHERE id = ?').run(sealSecret(t.token), t.id);
+    })();
+    console.log(`[secrets] encrypted ${settings.length} saved setting(s) and ${tokens.length} Clarity token(s)`);
+  }
+  if (!checkRow) db.prepare("INSERT INTO settings (key, value) VALUES ('secrets_check', ?)").run(sealSecret(CHECK_TEXT));
 }
 
 export default db;
