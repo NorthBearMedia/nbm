@@ -6,7 +6,7 @@
 // Clients are cached per credential/subject/scopes and rebuilt if the
 // key changes.
 import { JWT } from 'google-auth-library';
-import { getGoogleServiceAccount } from './runtime-config.js';
+import { getGoogleServiceAccount, setupModeOn } from './runtime-config.js';
 
 const clients = new Map();
 
@@ -15,7 +15,17 @@ const DEFAULT_SCOPES = [
   'https://www.googleapis.com/auth/webmasters.readonly',
 ];
 
+// Day to day Pulse only reads. Anything wider (creating Analytics
+// properties, registering and verifying Search Console sites) belongs to
+// the one-off setup jobs in ops.js, and is refused here unless the owner
+// has switched Setup mode on in Settings. Every Google call goes through
+// this one function, so nothing else needs to know about the switch.
+const READ_ONLY = new Set([...DEFAULT_SCOPES, 'openid']);
+
 export function googleClient({ scopes = DEFAULT_SCOPES, subject = null } = {}) {
+  if (!setupModeOn() && scopes.some(s => !READ_ONLY.has(s))) {
+    throw new Error('Setup mode is off, so Pulse only reads from Google. Switch Setup mode on in Settings to run a setup job.');
+  }
   const sa = getGoogleServiceAccount();
   if (!sa) {
     throw new Error('Google is not connected yet — open the setup wizard in the admin console');

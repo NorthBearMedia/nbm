@@ -344,6 +344,12 @@ function showSettingsModal() {
             <option value="true" ${s.consent_banner ? 'selected' : ''}>On — visitors see an Accept/No thanks bar; tags only load after Accept</option>
           </select>
           <div class="help">Turning this on rolls a North Bear-styled consent banner out to every <strong>file-hosted</strong> site automatically (within the hour, no re-publishing needed). Builder sites (Horizons) need the banner snippet pasted once — it's in each site's <em>Tracking code</em> window. Turning it off rolls the banner back off file-hosted sites the same way.</div></div>
+        <div class="field full"><label>Setup mode (Google)</label>
+          <select name="setup_mode">
+            <option value="false" ${s.setup_mode_until ? '' : 'selected'}>Off. Pulse only reads from Google</option>
+            <option value="true" ${s.setup_mode_until ? 'selected' : ''}>On${s.setup_mode_until ? ` until ${esc(new Date(s.setup_mode_until).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}` : ' for 24 hours'}. Pulse may create Analytics properties and register Search Console sites</option>
+          </select>
+          <div class="help">Leave this off. Switch it on only when adding a new site that needs its Analytics property or Search Console set up, and it switches itself off after a day. The wider Google scopes must also be allowed in Workspace admin for the setup to work.</div></div>
         <div class="field full"><label>App address (used in email links)</label>
           <input name="app_url" value="${esc(s.app_url)}" placeholder="${esc(location.origin)}"></div>
         <div class="field full"><label>Search Console reader (optional)</label>

@@ -106,6 +106,23 @@ export function getDeliveryMode() {
   return pick('delivery_mode', 'test') === 'live' ? 'live' : 'test';
 }
 
+// Setup mode: off by default, so Pulse asks Google for read-only access
+// and nothing else (lib/google.js). Switched on in Settings for a one-off
+// setup job (a new site's Analytics property, Search Console), it switches
+// itself off again after a day so it cannot be left on by mistake.
+const SETUP_MODE_HOURS = 24;
+export function setupModeUntil() {
+  const until = Number(getSetting('setup_mode_until') || 0);
+  return until > Date.now() ? until : 0;
+}
+export function setupModeOn() {
+  return setupModeUntil() > 0;
+}
+export function setSetupMode(on) {
+  if (on && setupModeOn()) return; // already on: saving Settings again does not restart the day
+  setSetting('setup_mode_until', on ? String(Date.now() + SETUP_MODE_HOURS * 3600_000) : '0');
+}
+
 export function saveGoogleServiceAccount(json) {
   let parsed;
   try { parsed = typeof json === 'string' ? JSON.parse(json) : json; }
@@ -121,6 +138,7 @@ const SETTING_KEYS = ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smt
 const KEEP_IF_BLANK = new Set(['smtp_pass', 'hostinger_api_token', 'fathom_api_token', 'anthropic_api_key', 'pagespeed_api_key', 'brightdata_api_key']);
 
 export function saveSettings(body) {
+  if (body.setup_mode !== undefined) setSetupMode(String(body.setup_mode) === 'true');
   for (const key of SETTING_KEYS) {
     if (body[key] === undefined) continue;
     const value = String(body[key] ?? '').trim();
@@ -162,6 +180,7 @@ export function setupStatus() {
       insights_model: getInsightsModel(),
       consent_banner: getSetting('consent_banner') === 'true',
       injector_enabled: getSetting('injector_enabled') === 'true',
+      setup_mode_until: setupModeUntil(),
     },
   };
 }
