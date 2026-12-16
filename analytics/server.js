@@ -366,7 +366,7 @@ app.get('/api/sites', requireAdmin, (req, res) => {
   res.json(sites.map(siteSummary));
 });
 
-const SITE_FIELDS = ['client_name', 'contact_name', 'contact_emails', 'domain', 'ga4_property_id', 'ga4_measurement_id', 'gsc_site_url', 'clarity_project_id', 'clarity_api_token', 'fathom_site_id', 'report_frequency', 'notes', 'target_keywords', 'weekly_notes'];
+const SITE_FIELDS = ['client_name', 'contact_name', 'contact_emails', 'domain', 'ga4_property_id', 'ga4_measurement_id', 'gsc_site_url', 'clarity_project_id', 'clarity_api_token', 'fathom_site_id', 'report_frequency', 'notes', 'target_keywords', 'weekly_notes', 'enquiry_since'];
 
 function cleanSiteBody(body) {
   const out = {};
@@ -375,6 +375,9 @@ function cleanSiteBody(body) {
   }
   if (out.report_frequency && !['weekly', 'monthly', 'quarterly', 'none'].includes(out.report_frequency)) {
     out.report_frequency = 'monthly';
+  }
+  if (out.enquiry_since && !(/^\d{4}-\d{2}-\d{2}$/.test(out.enquiry_since) && !isNaN(Date.parse(out.enquiry_since)))) {
+    throw Object.assign(new Error('"Enquiry counting began" needs a date, for example 2026-12-01, or leave it blank.'), { status: 400 });
   }
   // Validate contact emails at save time — a typo'd address otherwise only
   // surfaces months later as a silently failing scheduled report. Accepts
@@ -406,11 +409,11 @@ app.post('/api/sites', requireAdmin, (req, res) => {
   const freq = data.report_frequency || 'monthly';
   // Key searches and the weekly notes are saved with a new site too: the
   // form offers both, and a weekly site depends on them from its first run.
-  const info = db.prepare(`INSERT INTO sites (client_name, contact_name, contact_emails, domain, ga4_property_id, ga4_measurement_id, gsc_site_url, clarity_project_id, clarity_api_token, fathom_site_id, report_frequency, notes, target_keywords, weekly_notes, dashboard_token, next_report_at)
-    VALUES (@client_name, @contact_name, @contact_emails, @domain, @ga4_property_id, @ga4_measurement_id, @gsc_site_url, @clarity_project_id, @clarity_api_token, @fathom_site_id, @report_frequency, @notes, @target_keywords, @weekly_notes, @token, @next)`)
+  const info = db.prepare(`INSERT INTO sites (client_name, contact_name, contact_emails, domain, ga4_property_id, ga4_measurement_id, gsc_site_url, clarity_project_id, clarity_api_token, fathom_site_id, report_frequency, notes, target_keywords, weekly_notes, enquiry_since, dashboard_token, next_report_at)
+    VALUES (@client_name, @contact_name, @contact_emails, @domain, @ga4_property_id, @ga4_measurement_id, @gsc_site_url, @clarity_project_id, @clarity_api_token, @fathom_site_id, @report_frequency, @notes, @target_keywords, @weekly_notes, @enquiry_since, @token, @next)`)
     .run({
       client_name: '', contact_name: '', contact_emails: '', domain: '', ga4_property_id: '', ga4_measurement_id: '',
-      gsc_site_url: '', clarity_project_id: '', clarity_api_token: '', fathom_site_id: '', notes: '', target_keywords: '', weekly_notes: '',
+      gsc_site_url: '', clarity_project_id: '', clarity_api_token: '', fathom_site_id: '', notes: '', target_keywords: '', weekly_notes: '', enquiry_since: '',
       ...data, report_frequency: freq,
       token: newDashboardToken(), next: nextRunAt(freq),
     });

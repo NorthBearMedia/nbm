@@ -585,6 +585,9 @@ function showSiteModal(site = null) {
         <div class="field full"><label>What we did this week (weekly rankings report)</label>
           <textarea name="weekly_notes" rows="5" placeholder="One item per line, e.g. New page for MAN TGE vans, linked from the top menu.">${esc(site?.weekly_notes)}</textarea>
           <div class="help">Only used when the frequency is Weekly and target keywords are set: the report is then the one-page Google rankings sheet, and these lines are printed on it as you wrote them. Update them each week. If they are the same as last week's, the report is held for you to check.</div></div>
+        <div class="field"><label>Enquiry counting began (weekly rankings report)</label>
+          <input type="date" name="enquiry_since" value="${esc(site?.enquiry_since)}">
+          <div class="help">The day the enquiry events (form sent, phone tap, email tap) went live on the site. The report's "Counted from" uses it. Leave blank and it goes by the first enquiry recorded.</div></div>
 
         <div class="full" style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
           <strong style="font-size:13px">Data sources</strong>

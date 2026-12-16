@@ -282,14 +282,23 @@ export function notesOf(site) {
 // Fathom's events first: they need no cookies, so they count everyone.
 // Analytics key events are the fallback while Fathom has nothing for the
 // days in question.
-async function fathomEnquiries(fathom, siteId, win, today) {
+//
+// `first` is the day counting began. That is the date written in the site
+// settings when there is one: a week with the tracking live and nobody
+// in touch is a true 0, not "counting had not begun". Anything recorded
+// before that date (test presses, say) is not counted. With no date
+// written down, the day of the first enquiry recorded stands in.
+async function fathomEnquiries(fathom, site, win, today) {
+  const siteId = site.fathom_site_id;
+  const since = /^\d{4}-\d{2}-\d{2}$/.test(String(site.enquiry_since || '')) ? site.enquiry_since : null;
   const names = await fathom.listEvents(siteId);
   const wanted = ENQUIRY_EVENTS.map(e => names.find(x => x.trim().toLowerCase() === e.toLowerCase())).filter(Boolean);
-  if (!wanted.length) return null;
-  const series = await Promise.all(wanted.map(name => fathom.eventDaily(siteId, name, addDays(win.prev.start, -400), today)));
+  if (!wanted.length && !since) return null;
+  const series = (await Promise.all(wanted.map(name => fathom.eventDaily(siteId, name, addDays(win.prev.start, -400), today))))
+    .map(rows => (since ? rows.filter(r => r.date >= since) : rows));
   const all = series.flat();
-  if (!all.length) return null;
-  const first = all.map(r => r.date).sort()[0];
+  if (!all.length && !since) return null;
+  const first = since || all.map(r => r.date).sort()[0];
   const between = (rows, a, b) => rows.filter(r => r.date >= a && r.date <= b).reduce((t, r) => t + r.count, 0);
   return {
     first,
@@ -417,7 +426,7 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
     warnings.push(`Fathom site ${site.fathom_site_id} is recording visits for ${elsewhere(integrity.fathom)}, not this site, so its enquiry events are left out.`);
   } else if (getFathomToken() && site.fathom_site_id) {
     try {
-      f = await fathomEnquiries(fathom, site.fathom_site_id, win, today);
+      f = await fathomEnquiries(fathom, site, win, today);
     } catch (err) {
       warnings.push(`Pulse could not read enquiry events from Fathom site ${site.fathom_site_id} (${short(err)}). The Fathom API key in Pulse has to belong to the Fathom account that owns that site: Fathom, Settings, API.`);
     }
