@@ -447,7 +447,9 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
 
 // ---------- the story, in plain words ----------
 const posText = p => (p == null ? '' : p.toFixed(1));
-export const onPageOne = k => k.position != null && k.position <= 10.5;
+// Page one is position 10 or better, judged on the figure as printed (one
+// decimal), so a row that reads 10.0 has the mark and 10.1 does not.
+export const onPageOne = k => k.position != null && Number(k.position.toFixed(1)) <= 10;
 
 // A comparison a reader can check: the word, and last week's number.
 // Small tallies swing wildly in percentage terms, so under 12% or under
