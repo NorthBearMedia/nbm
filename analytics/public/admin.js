@@ -66,6 +66,15 @@ function alertsHtml() {
       <strong style="color:var(--red)">⚠ Fresh database detected.</strong>
       <span class="hint">This server started with an empty database. On first setup that's normal — but if you had sites configured, the Railway data volume may have detached. Do not re-enter data until you've checked the volume is mounted; a recent backup is in the data volume's <code>backups/</code> folder.</span></div>`;
   }
+  if (setup.secrets === 'locked') {
+    html += `<div class="panel" style="border-color:var(--red);margin-bottom:12px">
+      <strong style="color:var(--red)">⚠ Saved keys and passwords cannot be read.</strong>
+      <span class="hint">The <code>PULSE_SECRET_KEY</code> variable in Railway is missing, or is not the one this database was encrypted with. Email, Google and the other connections will not work until it is put back. Nothing has been lost: set the right key and redeploy.</span></div>`;
+  } else if (setup.secrets === 'off') {
+    html += `<div class="panel" style="border-color:var(--amber, #d9a400);margin-bottom:12px">
+      <strong>Saved keys and passwords are not encrypted yet.</strong>
+      <span class="hint">Add a <code>PULSE_SECRET_KEY</code> variable in Railway (a random string of 32 or more characters, also kept in your password manager) and redeploy. Pulse encrypts everything already saved on the next start.</span></div>`;
+  }
   if (setup.failedReports7d?.length) {
     html += `<div class="panel" style="border-color:var(--red);margin-bottom:12px">
       <strong style="color:var(--red)">⚠ ${setup.failedReports7d.length} report send(s) failed in the last 7 days.</strong>
@@ -1091,7 +1100,7 @@ $('#syncClarityBtn').onclick = async (e) => {
   e.target.disabled = true; e.target.textContent = 'Syncing…';
   try {
     const r = await api('/api/sync-clarity', { method: 'POST' });
-    toast(`Clarity sync complete — ${r.synced} site(s) snapshotted`);
+    toast(`Clarity sync complete: ${r.synced} site(s) snapshotted${r.approximate ? '. Taken outside the midnight window, so yesterday holds the last 24 hours and is marked approximate' : ''}`);
   } catch (err) { toast(err.message, 'err'); }
   e.target.disabled = false; e.target.textContent = 'Sync Clarity';
 };

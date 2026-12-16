@@ -39,9 +39,24 @@ signs admin login cookies. Without it Pulse generates one on first boot
 and keeps it in the database on the volume. Changing it signs every
 browser out.
 
+Recommended: `PULSE_SECRET_KEY` (a random string of 32 or more
+characters). With it set, the keys and passwords saved in Settings (the
+Google key, the email password, Anthropic, Hostinger, Fathom, PageSpeed
+and Bright Data keys, Clarity tokens) are stored encrypted in the
+database and in every backup of it. Keep a copy in a password manager:
+without the same key those saved values cannot be read and have to be
+entered again.
+
 …and **attach a Volume** mounted at `/data` with env `DATA_DIR=/data`
 (without it the database and PDFs are wiped on each deploy). Railway
 gives you a URL — open it, log in.
+
+Recommended: an off-site backup. Set `BACKUP_S3_ENDPOINT`,
+`BACKUP_S3_BUCKET`, `BACKUP_S3_KEY_ID` and `BACKUP_S3_SECRET` (a private
+bucket on Backblaze B2 or Cloudflare R2) and Pulse copies its database
+there every night at 02:20, keeping about a month. The hourly backups
+live on the same volume as the database, so this is the copy that
+survives losing the volume. See `lib/offsite.js`.
 
 A Dockerfile is included, so a Hostinger VPS (or anything that runs
 Docker or Node 20+) works exactly the same way.
@@ -72,9 +87,10 @@ opens with a 3-step wizard:
 **Optional:** Microsoft Clarity per site — auto-connect detects the
 project ID if Clarity is installed; you only paste the API token
 (clarity.microsoft.com → project → Settings → Data Export → Generate
-token). Clarity's API only exposes the last 1–3 days, so Pulse snapshots
-nightly at 03:40 and the Clarity section fills up from the day you
-connect it.
+token). Clarity's API only answers "the last 24 hours from now", so Pulse
+snapshots just after midnight UK time (00:05, with retries at 00:40 and
+01:15) to store real calendar days. The Clarity section fills up from the
+day you connect it.
 
 ### Your actual to-do list
 
