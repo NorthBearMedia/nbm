@@ -43,8 +43,12 @@ test('hosts that share a label are added into one row, biggest first', () => {
   assert.equal(rows[0].channel, 'Google search');
 });
 
-// Item 11 of the 16 Dec 2026 list. Remove the todo once that fix is in.
-test('Yahoo has a proper name', { todo: 'item 11: name Yahoo' }, () => {
-  assert.match(friendlyRef('https://uk.search.yahoo.com'), /^Yahoo/);
+test('Yahoo has a proper name', () => {
+  assert.equal(friendlyRef('https://uk.search.yahoo.com'), 'Yahoo');
 });
-test.todo('the site\'s own domain counts as Direct, not a referrer (item 11)');
+
+test('the site\'s own domain counts as Direct, not a referrer', () => {
+  assert.equal(friendlyRef('https://www.iwpg.co.uk', 'iwpg.co.uk'), 'Direct');
+  assert.equal(friendlyRef('https://shop.iwpg.co.uk', 'iwpg.co.uk'), 'Direct');
+  assert.equal(friendlyRef('https://www.yell.com', 'iwpg.co.uk'), 'yell.com');
+});

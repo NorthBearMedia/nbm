@@ -1,9 +1,9 @@
-// Key search matching (lib/weekly-rankings.js). The weekly report is the
-// reference: item 12 of the 16 Dec 2026 list moves the monthly report
-// (lib/report-data.js) onto the same rules.
+// Key search matching (lib/weekly-rankings.js). The weekly and the monthly
+// report (lib/report-data.js) both use these rules.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseKeySearch, keySearchesOf, phraseMatches, matchesKeySearch, brandMatcher, scoreKeywords } from '../lib/weekly-rankings.js';
+import { isJunkSearch } from '../lib/report-data.js';
 
 test('a key search is tidied, and [brackets] or "quotes" make it exact', () => {
   assert.deepEqual(parseKeySearch('  Man   TGE '), { keyword: 'man tge', exact: false });
@@ -87,6 +87,14 @@ test('a key search nobody was shown for has no position', () => {
   assert.equal(row.movement, null);
 });
 
-// Item 12: the monthly report still does its own matching inside
-// gatherReportData. Fill this in once it shares the rules above.
-test.todo('the monthly report matches key searches the same way as the weekly (item 12)');
+test('the key search for the business\'s own name is marked as brand', () => {
+  const isBrand = brandMatcher({ client_name: 'Steadplan', domain: 'steadplan.co.uk' });
+  const rows = scoreKeywords({ keywords: ['steadplan', 'man tge'], isBrand, cur: [], prev: [] });
+  assert.deepEqual(rows.map(r => r.brand), [true, false]);
+});
+
+test('junk searches such as "443" are hidden from the top searches table', () => {
+  assert.equal(isJunkSearch('443'), true);
+  assert.equal(isJunkSearch('b12'), false);
+  assert.equal(isJunkSearch('van hire derby'), false);
+});

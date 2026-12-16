@@ -55,9 +55,10 @@ test('page one: position 10 is on it, 11 and "not showing" are not', () => {
   assert.equal(onPageOne({ position: null }), false);
 });
 
-// Item 8 of the 16 Dec 2026 list. Remove the todo once that fix is in.
-test('page one means position 10 or better, not 10.5', { todo: 'item 8: page one is 10 or better' }, () => {
+test('page one means position 10 or better as printed, not 10.5', () => {
   assert.equal(onPageOne({ position: 10.4 }), false);
+  assert.equal(onPageOne({ position: 10.1 }), false);
+  assert.equal(onPageOne({ position: 10.04 }), true); // prints as 10.0
 });
 
 test('small changes read as level, bigger ones as up or down', () => {
@@ -100,9 +101,14 @@ test('the story names the biggest climb, the biggest slip and what is not showin
   assert.match(lines, /Not in Google's results yet: "minibus hire"/);
 });
 
-// Item 5. How the brand key search is marked is up to that fix, so this
-// is left to fill in once it is in.
-test.todo('the business\'s own name is left out of the "x of y on page one" count (item 5)');
+test('the business\'s own name is left out of the "x of y on page one" count', () => {
+  const w = week();
+  w.keywords.push({ keyword: 'acme vans', brand: true, position: 1, prevPosition: 1, movement: 0, impressions: 90, prevImpressions: 90 });
+  const s = weeklyStory(w);
+  assert.equal(s.total, 4);
+  assert.equal(s.pageOne, 2);
+  assert.match(s.standfirst, /page one of Google for 2 of your 4 key searches/);
+});
 
 test('the headline cells carry the figure and last week\'s beside it', () => {
   const cells = weeklyCells(week());
@@ -121,13 +127,16 @@ test('cells are left out when Analytics or enquiries could not be read', () => {
   assert.equal(weeklyCells(week({ visits: null, enquiries: null })).length, 2);
 });
 
-// Item 4 of the 16 Dec 2026 list. Remove the todo once that fix is in.
-test('the cells say "Clicks from Google" and "Search engine visits in Analytics"', { todo: 'item 4: cell names' }, () => {
+test('the cells say "Clicks from Google" and "Search engine visits in Analytics"', () => {
   const labels = weeklyCells(week()).map(c => c.label);
   assert.ok(labels.includes('Clicks from Google'));
   assert.ok(labels.includes('Search engine visits in Analytics'));
 });
-test.todo('"Counted from" uses the date enquiry counting began, not the first enquiry (item 9)');
+
+test('enquiries that began part way through the week say "Counted from" that day', () => {
+  const cells = weeklyCells(week({ enquiries: { source: 'fathom', count: 2, prevCount: null, began: '2026-12-09' } }));
+  assert.equal(cells.at(-1).note.text, 'Counted from 9 Dec');
+});
 
 test('other searches on the move: needs 10 showings in both weeks', () => {
   const cur = [
@@ -154,7 +163,14 @@ test('other searches on the move: brand and key searches are left out, top three
   assert.deepEqual(m.down.map(r => r.query), ['e']);
 });
 
-test.todo('other searches on the move are limited to searches relevant to the business (item 6)');
+test('other searches on the move: searches judged not relevant are left out and listed', () => {
+  const row = (query, position) => ({ query, impressions: 20, position });
+  const cur = [row('transit van lease', 5), row('man with a van rochdale', 4)];
+  const prev = [row('transit van lease', 9), row('man with a van rochdale', 17)];
+  const m = findMovers(cur, prev, () => false, [], q => !q.includes('man with a van'));
+  assert.deepEqual(m.up.map(r => r.query), ['transit van lease']);
+  assert.deepEqual(m.leftOut, ['man with a van rochdale']);
+});
 
 test('a healthy week is not held', () => {
   assert.deepEqual(weeklyCheck(week()).holds, []);
@@ -177,9 +193,9 @@ test('enquiry tracking that looks stopped holds a full week', () => {
   assert.equal(weeklyCheck(week({ enquiries: quiet })).holds.length, 1);
 });
 
-// Item 10 of the 16 Dec 2026 list. Remove the todo once that fix is in.
-test('enquiry tracking that looks stopped holds a part week too', { todo: 'item 10: sanity hold on part weeks' }, () => {
+test('enquiry tracking that looks stopped holds a part week once 3 days are in', () => {
   const quiet = { source: 'ga4', count: 3, prevCount: 2, fathomQuiet: true, fathomPrevCount: 5 };
-  const part = week({ enquiries: quiet, period: { start: '2026-12-14', end: '2026-12-20', dataEnd: '2026-12-16', days: 3, partial: true } });
-  assert.equal(weeklyCheck(part).holds.length, 1);
+  const part = days => week({ enquiries: quiet, period: { start: '2026-12-14', end: '2026-12-20', dataEnd: '2026-12-16', days, partial: true } });
+  assert.equal(weeklyCheck(part(3)).holds.length, 1);
+  assert.equal(weeklyCheck(part(1)).holds.length, 0); // a quiet Monday proves nothing
 });

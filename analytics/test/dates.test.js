@@ -60,8 +60,7 @@ test('a week is compared with the week before', () => {
   assert.deepEqual(previousPeriod('2026-12-07', '2026-12-13'), { start: '2026-11-30', end: '2026-12-06' });
 });
 
-// Item 14 of the 16 Dec 2026 list. Remove the todo once that fix is in.
-test('a calendar month is compared with the real month before', { todo: 'item 14: previous calendar month' }, () => {
+test('a calendar month is compared with the real month before', () => {
   assert.deepEqual(previousPeriod('2026-11-01', '2026-11-30'), { start: '2026-10-01', end: '2026-10-31' });
   assert.deepEqual(previousPeriod('2026-03-01', '2026-03-31'), { start: '2026-02-01', end: '2026-02-28' });
 });
