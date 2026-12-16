@@ -150,7 +150,7 @@ function moversBlock(doc, x, y, w, data, d, draw) {
     }
     y += rowH;
   }
-  const foot = 'Searches outside the list above and without your name, shown at least 10 times in both weeks.';
+  const foot = 'Searches for what you offer, outside the list above and without your name, shown at least 10 times in both weeks.';
   y += 5;
   return y + (draw ? para(doc, foot, x, y, { size: d.small, width: w, lineGap: 1.5, color: th.quiet }) : paraH(doc, foot, { size: d.small, width: w, lineGap: 1.5 }));
 }
