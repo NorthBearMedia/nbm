@@ -129,6 +129,16 @@ function change(cur, prev, { lowerIsBetter = false, count = false } = {}) {
   const rose = pct > 0;
   return { text: `${rose ? 'Up' : 'Down'} ${Math.abs(pct).toFixed(0)}%`, kind: (lowerIsBetter ? !rose : rose) ? 'up' : 'down' };
 }
+// A change in a rate that is itself a percentage, said in points: a click
+// rate going from 0.4% to 0.6% is "Up 0.2 points", not "Up 50%", which
+// reads as if half as many people again had clicked. What counts as
+// level is the same as in change() above.
+function pointsChange(cur, prev) {
+  const c = change(cur, prev);
+  const points = Math.abs(cur - prev).toFixed(1);
+  if (!c || c.kind === 'level' || points === '0.0') return c && { text: 'Level', kind: 'level' };
+  return { text: `${cur > prev ? 'Up' : 'Down'} ${points.replace(/\.0$/, '')} point${points === '1.0' ? '' : 's'}`, kind: c.kind };
+}
 // Ranking movement in places (positive = moved up the page).
 function moveNote(places) {
   if (places == null || !isFinite(places)) return null;
@@ -1101,7 +1111,7 @@ function googleSection(ctx, y) {
   y = statRow(doc, th, M, y, CW, [
     { label: 'Clicks', value: fmtBig(s.clicks), note: headlineNote(data, 'clicks', s.clicks, p.clicks) },
     { label: 'Times shown', value: fmtBig(s.impressions), note: headlineNote(data, 'shown', s.impressions, p.impressions) },
-    { label: 'Click rate', value: fmtPct(s.ctr * 100), note: s.impressions < 300 || (p.impressions ?? 0) < 300 ? null : change(s.ctr, p.ctr), hint: 'Share who clicked' },
+    { label: 'Click rate', value: fmtPct(s.ctr * 100), note: s.impressions < 300 || (p.impressions ?? 0) < 300 ? null : pointsChange(s.ctr * 100, p.ctr * 100), hint: 'Share who clicked' },
     { label: 'Average position', value: s.position ? s.position.toFixed(1) : 'n/a', note: positionNote(data, s, p) },
   ]) + ctx.d.gap;
 
