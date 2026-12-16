@@ -158,7 +158,7 @@ export async function gatherReportData(site, start, end, opts = {}) {
   jobs.push((async () => {
     let fathomBlock = null;
     if (useFathom) {
-      fathomBlock = await attempt('Fathom analytics', warnings, () => gatherFathom(site.fathom_site_id, start, end));
+      fathomBlock = await attempt('Fathom analytics', warnings, () => gatherFathom(site.fathom_site_id, start, end, site.domain));
       // Only lead with Fathom when its history spans the period. A site
       // whose Fathom was connected days ago would otherwise headline a
       // month's report with a couple of days of visits — which is exactly
