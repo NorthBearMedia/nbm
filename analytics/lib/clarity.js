@@ -174,6 +174,14 @@ const sharedFetch = new Map(); // token -> { date already fetched, failedAt }
 // store a real day is to ask just after midnight, when the last 24 hours
 // ARE yesterday. Asked at 03:40 the answer was 03:40 to 03:40, and the
 // afternoon and restart catch-ups filed half of today under yesterday.
+// Microsoft documents the window as hours counted back from the call
+// ("the last 24, 48, or 72 hours"), so it is the clock time of the call
+// that sets the day, not a time zone setting. The schedule and this
+// window both run on the configured timezone (Europe/London), which
+// follows British Summer Time by itself, so the stored day is the UK
+// calendar day all year. (Microsoft's page also says "the API returns
+// results in UTC timezone"; if a live check ever shows the export is cut
+// at UTC midnight, summer pulls would need to move an hour.)
 // A pull is only stored when it is made in the first 90 minutes of the
 // day (configured timezone); the scheduler asks at 00:05, 00:40 and 01:15.
 const WINDOW_MINUTES = 90;
@@ -226,55 +234,84 @@ export function dayBefore(twoDays, lastDay) {
 // Pull yesterday's numbers for one site and store them. Skips silently if
 // already snapshotted (so the scheduler can run safely more than once),
 // and outside the window just after midnight (see nearMidnight).
-export async function syncSite(site, now = new Date()) {
+//
+// `force` is the owner pressing "Sync Clarity" in the admin at any time of
+// day. Outside the window Clarity can only give the last 24 hours, so a
+// forced pull fills yesterday ONLY when yesterday has nothing stored, and
+// marks the day as approximate (a PulseNote entry in the stored payload)
+// so it can be told from a real calendar day later. It never replaces a
+// day that is already stored, and it does not attempt the recovery below,
+// which needs a true yesterday to take away.
+export async function syncSite(site, now = new Date(), { force = false } = {}) {
   const token = site.clarity_api_token;
   if (!token) return { skipped: true };
-  if (!nearMidnight(now)) return { skipped: true, outsideWindow: true };
+  const onTime = nearMidnight(now);
+  if (!onTime && !force) return { skipped: true, outsideWindow: true };
   const date = addDays(todayISO(), -1), missed = addDays(date, -1);
-  const hasOn = (id, day) => db.prepare('SELECT id FROM clarity_snapshots WHERE site_id = ? AND snapshot_date = ?').get(id, day);
-  const has = id => hasOn(id, date);
-  if (has(site.id)) return { skipped: true };
+  const stored = (id, day) => db.prepare('SELECT payload FROM clarity_snapshots WHERE site_id = ? AND snapshot_date = ?').get(id, day);
+  const has = id => stored(id, date);
   const saveOn = (id, day, payload) => db.prepare(
     'INSERT OR REPLACE INTO clarity_snapshots (site_id, snapshot_date, payload) VALUES (?, ?, ?)'
   ).run(id, day, JSON.stringify(payload));
-  const save = (id, payload) => saveOn(id, date, payload);
+  const save = (id, payload) => saveOn(id, date, onTime ? payload
+    : [...payload, { metricName: 'PulseNote', information: [{ approximate: true, window: 'last 24 hours', fetchedAt: now.toISOString() }] }]);
+  const result = extra => ({ synced: true, date, ...(onTime ? {} : { approximate: true }), ...extra });
+
+  const others = db.prepare('SELECT id, domain FROM sites WHERE active = 1 AND clarity_api_token = ? AND id != ?').all(token, site.id);
+  const group = [site, ...others];
+
   // The day before yesterday is only "missed" for a site that was being
   // recorded before it: a site connected yesterday has no hole to fill.
-  const hole = id => !hasOn(id, missed) && db.prepare('SELECT 1 FROM clarity_snapshots WHERE site_id = ? AND snapshot_date < ? LIMIT 1').get(id, missed);
+  const hole = id => !stored(id, missed) && db.prepare('SELECT 1 FROM clarity_snapshots WHERE site_id = ? AND snapshot_date < ? LIMIT 1').get(id, missed);
   // Fill the hole for each site that has one, from one extra 48-hour
-  // export. Never fatal: yesterday is already stored by the time it runs.
-  const recover = async (sites, byPage, lastDayFor) => {
-    const need = sites.filter(s => hole(s.id));
-    if (!need.length) return;
+  // export less the yesterday already stored. It runs on every on-time
+  // pass, retries included, so a recovery that failed at 00:05 gets its
+  // second and third chance; one try per project per pass, which with
+  // the day's own pull stays well inside Clarity's ten calls a day.
+  // Never fatal: yesterday is already stored by the time it runs.
+  const recover = async () => {
+    if (!onTime) return 0;
+    const state = sharedFetch.get(token) || {};
+    if (state.recovered === `${missed}@${cronSlot(now)}`) return 0;
+    const need = group.filter(s => hole(s.id) && isRealDay(stored(s.id, date)));
+    if (!need.length) return 0;
+    sharedFetch.set(token, { ...state, recovered: `${missed}@${cronSlot(now)}` });
+    let filled = 0;
     try {
+      const byPage = others.length > 0;
       const two = await fetchLiveInsights(token, 2, { byPage });
       for (const s of need) {
-        const figures = dayBefore(byPage ? splitForSite(two, s.domain) : two, lastDayFor(s));
-        if (figures) saveOn(s.id, missed, figures);
+        const figures = dayBefore(byPage ? splitForSite(two, s.domain) : two, JSON.parse(stored(s.id, date).payload));
+        if (figures) { saveOn(s.id, missed, figures); filled++; }
         else console.warn(`[clarity] ${s.domain}: could not work out ${missed} from the 48-hour export, left empty`);
       }
     } catch (err) { console.warn(`[clarity] recovering ${missed} failed: ${err.message}`); }
+    return filled;
   };
 
-  const others = db.prepare('SELECT id, domain FROM sites WHERE active = 1 AND clarity_api_token = ? AND id != ?').all(token, site.id);
   if (!others.length) {
-    const payload = await fetchLiveInsights(token, 1);
-    save(site.id, payload);
-    await recover([site], false, () => payload);
-    return { synced: true, date };
+    if (!has(site.id)) {
+      save(site.id, await fetchLiveInsights(token, 1));
+      await recover();
+      return result();
+    }
+    return (await recover()) ? { synced: true, date: missed, recovered: true } : { skipped: true };
   }
 
   const state = sharedFetch.get(token) || {};
-  if (state.date === date || Date.now() - (state.failedAt || 0) < 30 * 60_000) return { skipped: true };
+  const allStored = group.every(s => has(s.id));
+  if (allStored || state.date === date || Date.now() - (state.failedAt || 0) < 30 * 60_000) {
+    return (await recover()) ? { synced: true, date: missed, recovered: true } : { skipped: true };
+  }
   let payload;
   try { payload = await fetchLiveInsights(token, 1, { byPage: true }); }
-  catch (err) { sharedFetch.set(token, { failedAt: Date.now() }); throw err; }
-  sharedFetch.set(token, { date });
+  catch (err) { sharedFetch.set(token, { ...state, failedAt: Date.now() }); throw err; }
+  sharedFetch.set(token, { ...state, date });
   if (Array.isArray(payload) && payload.some(m => (m.information || []).length >= 1000)) {
     console.warn('[clarity] a shared project came back with the most rows Clarity gives in one export, so some pages may be missing from its sites');
   }
-  let stored = 0;
-  for (const s of [site, ...others]) {
+  let count = 0;
+  for (const s of group) {
     if (has(s.id)) continue;
     const figures = splitForSite(payload, s.domain);
     const seen = figures[0].information[0];
@@ -285,11 +322,20 @@ export async function syncSite(site, now = new Date()) {
     const started = db.prepare('SELECT 1 FROM clarity_snapshots WHERE site_id = ? LIMIT 1').get(s.id);
     if (!started && !seen.totalSessionCount && !seen.totalBotSessionCount) continue;
     save(s.id, figures);
-    stored++;
+    count++;
   }
-  await recover([site, ...others], true, s => splitForSite(payload, s.domain));
-  return stored ? { synced: true, date, sites: stored } : { skipped: true };
+  await recover();
+  return count ? result({ sites: count }) : { skipped: true };
 }
+
+// Which of the night's passes this is (the half hour it falls in), so a
+// recovery is tried once per pass and not once per site of a shared project.
+const cronSlot = now => Math.floor(now.getTime() / (30 * 60_000));
+// A stored day that came from an on-time pull, not a forced daytime one.
+const isRealDay = row => {
+  try { return Boolean(row) && !JSON.parse(row.payload).some(m => m.metricName === 'PulseNote' && m.information?.[0]?.approximate); }
+  catch { return false; }
+};
 
 function metricInfo(payload, name) {
   const m = (Array.isArray(payload) ? payload : []).find(x => x.metricName === name);

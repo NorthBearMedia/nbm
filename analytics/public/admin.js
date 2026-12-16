@@ -1091,7 +1091,7 @@ $('#syncClarityBtn').onclick = async (e) => {
   e.target.disabled = true; e.target.textContent = 'Syncing…';
   try {
     const r = await api('/api/sync-clarity', { method: 'POST' });
-    toast(`Clarity sync complete — ${r.synced} site(s) snapshotted`);
+    toast(`Clarity sync complete: ${r.synced} site(s) snapshotted${r.approximate ? '. Taken outside the midnight window, so yesterday holds the last 24 hours and is marked approximate' : ''}`);
   } catch (err) { toast(err.message, 'err'); }
   e.target.disabled = false; e.target.textContent = 'Sync Clarity';
 };

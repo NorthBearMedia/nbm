@@ -68,20 +68,23 @@ export async function sendDueReports() {
   return due.length;
 }
 
-export async function syncAllClarity() {
+// `force` (the admin's "Sync Clarity" button) also pulls outside the
+// window just after midnight; see syncSite for what that stores.
+export async function syncAllClarity({ force = false } = {}) {
   try { findProjectsFromTokens(); shareTokens(); joinSharedIfEmpty(); } catch (err) { console.error(`[clarity] matching sites to projects failed: ${err.message}`); }
   const sites = db.prepare(`SELECT * FROM sites WHERE active = 1 AND clarity_api_token != ''`).all();
-  let synced = 0;
+  let synced = 0, approximate = false;
   for (const site of sites) {
     try {
-      const r = await syncSite(site);
+      const r = await syncSite(site, new Date(), { force });
+      if (r.approximate) approximate = true;
       if (r.synced) synced += r.sites || 1;
     } catch (err) {
       console.error(`[clarity] sync failed for ${site.client_name}: ${err.message}`);
     }
   }
-  if (synced) console.log(`[clarity] snapshotted ${synced} site(s)`);
-  return synced;
+  if (synced) console.log(`[clarity] snapshotted ${synced} site(s)${approximate ? ' (forced outside the midnight window: last 24 hours, marked approximate)' : ''}`);
+  return force ? { synced, approximate } : synced;
 }
 
 // Delete stored PDFs that no report row refers to (left behind by sends

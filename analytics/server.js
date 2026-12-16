@@ -819,8 +819,11 @@ app.get('/api/reports/:id/download', requireAdmin, (req, res) => {
 });
 
 app.post('/api/sync-clarity', requireAdmin, async (req, res) => {
-  const synced = await syncAllClarity();
-  res.json({ ok: true, synced });
+  // The owner's own button works at any time of day. Outside the window
+  // just after midnight it can only store the last 24 hours, and only for
+  // sites with nothing stored for yesterday; the answer says so.
+  const { synced, approximate } = await syncAllClarity({ force: true });
+  res.json({ ok: true, synced, approximate });
 });
 
 // Plain-text diagnostic of the entire estate, designed to be copied in one
