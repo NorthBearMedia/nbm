@@ -45,7 +45,7 @@ foreach ( $nbm_types as $i => $t ) {
 
 $nbm_why = array(
     array( 'MAN specialists', 'We sell and service MAN vans and trucks every day, and our MAN-trained technicians know the TGE inside out.' ),
-    array( 'Three branches', 'Leeds, Burnley and Rochdale, so sales, servicing and repairs are close to where you work.' ),
+    array( 'Three branches', 'Leeds, Burnley and Rochdale, covering the north west and Yorkshire, so sales, servicing and repairs are close to where you work.' ),
     array( 'Finance, leasing and fleets', 'Finance on the vans we sell, van leasing, and fleet deals when you need more than one.' ),
     array( 'Conversions done for you', 'Wheels and tyres, bull bars, light bars, roof racks and specialist bodies, fitted before you collect.' ),
 );

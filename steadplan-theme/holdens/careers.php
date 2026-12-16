@@ -19,7 +19,7 @@ Template name: Careers page
         </div>
         <div class="column">
             <div class="imageWrapper onScreen fadeIn introImage">
-                <img src="<?php echo $intro_image['sizes']['full']; ?>" width="<?php echo $intro_image['sizes']['full-width']; ?>" height="<?php echo $intro_image['sizes']['full-height']; ?>" alt="<?php echo $intro_image['alt']; ?>" />
+                <img src="<?php echo $intro_image['sizes']['full']; ?>" width="<?php echo $intro_image['sizes']['full-width']; ?>" height="<?php echo $intro_image['sizes']['full-height']; ?>" alt="<?php echo esc_attr( $intro_image['alt'] ? $intro_image['alt'] : 'Steadplan\'s MAN reception desk, with staff at the desk and a technician handing over paperwork' ); ?>" />
             </div>
         </div>
     </div>
@@ -29,7 +29,7 @@ Template name: Careers page
         <?php $second_image = get_field('second_image'); ?>
         <div class="column">
             <div class="imageWrapper onScreen fadeIn">
-                <img src="<?php echo $second_image['sizes']['full']; ?>" width="<?php echo $second_image['sizes']['full-width']; ?>" height="<?php echo $second_image['sizes']['full-height']; ?>" alt="<?php echo $second_image['alt']; ?>" />
+                <img src="<?php echo $second_image['sizes']['full']; ?>" width="<?php echo $second_image['sizes']['full-width']; ?>" height="<?php echo $second_image['sizes']['full-height']; ?>" alt="<?php echo esc_attr( $second_image['alt'] ? $second_image['alt'] : 'A Steadplan technician working under a van on a lift in the MAN workshop' ); ?>" />
             </div>
         </div>
         <div class="column textWrapper onScreen fadeUp">

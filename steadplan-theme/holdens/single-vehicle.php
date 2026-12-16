@@ -41,7 +41,7 @@ get_header();
                 <?php echo nbm_vehicle_crumbs_html( get_the_ID() ); ?>
 
                 <div class="titleWrapper">
-                    <h1><?php echo esc_html( nbm_vehicle_heading( get_the_ID() ) ); ?></h1>
+                    <h1><?php echo esc_html( nbm_vehicle_heading_full( get_the_ID() ) ); ?></h1>
                 </div>
                 <div class="carGallery">
                     <div class="wrapper">

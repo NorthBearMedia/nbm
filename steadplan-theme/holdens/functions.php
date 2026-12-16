@@ -1851,7 +1851,7 @@ function nbm_branch_stock_section() {
     echo nbm_stock_css() . '<section class="nbm-stock"><div class="wrapper">'
         . '<h2>MAN TGE vans in stock at Steadplan ' . esc_html( $b[ $id ]['town'] ) . '.</h2>'
         . '<p class="lead">Our latest new and used vans, live from our stock list. Every van can be viewed and serviced at Steadplan ' . esc_html( $b[ $id ]['town'] ) . '. Call <a href="tel:' . esc_attr( $b[ $id ]['tel'] ) . '">' . esc_html( $b[ $id ]['phone'] ) . '</a> to arrange a viewing.</p>'
-        . $cards . '<a class="nbm-btn" href="' . esc_url( home_url( '/showroom/' ) ) . '">See all vans for sale' . nbm_arrow() . '</a></div></section>';
+        . $cards . nbm_branch_stock_links( $id ) . '</div></section>';
 }
 
 // Photos in the sitemap, so Google Images knows about every van photo.
@@ -2065,21 +2065,9 @@ function nbm_vehicle_short_label( $post_id, $with_colour = true ) {
 }
 
 // Van titles: shorter, with colour, and a stock reference when vans are otherwise identical.
+// NBM 1.5.0: van titles stay within 65 characters and no longer carry the stock reference (nbm_vehicle_title()).
 add_filter( 'wpseo_title', function ( $title ) {
-    if ( ! is_singular( 'vehicle' ) ) { return $title; }
-    $id    = get_queried_object_id();
-    $cond  = ucfirst( strtolower( nbm_f( 'condition', $id ) ) );
-    $label = nbm_vehicle_short_label( $id );
-    $twins = get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'title' => get_the_title( $id ),
-        'numberposts' => 20, 'fields' => 'ids', 'post__not_in' => array( $id ) ) );
-    foreach ( $twins as $t ) {
-        if ( nbm_f( 'colour', $t ) === nbm_f( 'colour', $id ) ) {
-            $ref = strtoupper( substr( preg_replace( '/[^a-z0-9]/i', '', (string) get_post_meta( $id, 'vehicle_id', true ) ), -6 ) );
-            if ( $ref ) { $label .= ' (Ref ' . $ref . ')'; }
-            break;
-        }
-    }
-    return trim( ( 'New' === $cond || 'Used' === $cond ? $cond . ' ' : '' ) . $label ) . ' | Steadplan';
+    return is_singular( 'vehicle' ) ? nbm_vehicle_title( get_queried_object_id() ) : $title;
 }, 50 );
 
 // Organisation details for Google's knowledge panel. Yoast already outputs the Organization;
@@ -2673,7 +2661,7 @@ add_filter( 'wpseo_breadcrumb_links', function ( $crumbs ) {
     if ( ! is_singular( 'vehicle' ) ) { return $crumbs; }
     $id    = get_queried_object_id();
     $out   = nbm_vehicle_crumbs( $id );
-    $out[] = array( 'text' => nbm_vehicle_heading( $id ), 'url' => get_permalink( $id ), 'id' => $id );
+    $out[] = array( 'text' => nbm_vehicle_heading_full( $id ), 'url' => get_permalink( $id ), 'id' => $id );
     return $out;
 } );
 
@@ -2777,3 +2765,186 @@ add_filter( 'wpseo_frontend_presentation', function ( $p ) {
     if ( is_front_page() && is_object( $p ) ) { $p->open_graph_article_modified_time = NBM_HOME_MODIFIED; }
     return $p;
 } );
+
+// 3/7. Hero headings: the keyword line is the H1 and the slogan keeps the old heading's look.
+// The slogan sits in a div styled exactly as the old H1 computed (measured on the live site at
+// every breakpoint, 16 Dec): homepage yellow and centred, other pages white.
+function nbm_h1look_css() {
+    static $done = false;
+    if ( $done ) { return ''; }
+    $done = true;
+    $s = '.introduction .innerIntro .wrapper .titleWrapper .nbm-h1look';
+    $h = '.home ' . $s;
+    return '<style>'
+        . $s . '{display:block;font-family:"Sora",sans-serif;font-weight:500;color:#fff;text-shadow:3px 2px 6px rgba(0,0,0,.35);margin:2rem 0;line-height:1.2;font-size:42px;max-width:none}'
+        . $s . '.Yes{text-align:center}'
+        . '@media(min-width:350px){' . $s . '{font-size:44px}}@media(min-width:370px){' . $s . '{font-size:46px}}'
+        . '@media(min-width:768px){' . $s . '{font-size:80px}}@media(min-width:1100px){' . $s . '{font-size:90px}}'
+        . '@media(min-width:1200px){' . $s . '{font-size:100px}}@media(min-width:1400px){' . $s . '{font-size:105px}}'
+        . $h . '{font-size:44px;max-width:266px;color:#E3F74D;margin:0 auto;text-align:center;line-height:1}'
+        . '@media(min-width:500px){' . $h . '{margin:2rem auto 0;line-height:1.2;max-width:100%}}'
+        . '@media(min-width:768px){' . $h . '{font-size:60px}}@media(min-width:1100px){' . $h . '{font-size:65px}}'
+        . '@media(min-width:1200px){' . $h . '{font-size:70px}}@media(min-width:1400px){' . $h . '{font-size:86px}}'
+        . '.introduction .titleWrapper .nbm-h2-link{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}'
+        . '</style>';
+}
+
+/** Leeds and Burnley: the H1 text above "Steadplan Leeds." (Rochdale keeps its 1.4.2 heading for now). */
+function nbm_branch_h1( $page_id ) {
+    $b = nbm_branch_pages();
+    if ( ! isset( $b[ $page_id ] ) || 2653 === (int) $page_id ) { return ''; }
+    $town = $b[ $page_id ]['town'];
+    $site = isset( $b[ $page_id ]['address'][2] ) ? $b[ $page_id ]['address'][2] : $town;
+    return 'Vans for Sale in ' . $town . ( $site !== $town ? ' and ' . $site : '' );
+}
+
+// 6. Branch stock sections: Leeds and Burnley also link to the MAN TGE and automatic vans pages.
+function nbm_branch_stock_links( $page_id ) {
+    $all = '<a class="nbm-btn" href="' . esc_url( home_url( '/showroom/' ) ) . '">See all vans for sale' . nbm_arrow() . '</a>';
+    if ( 2653 === (int) $page_id ) { return $all; } // Rochdale unchanged
+    $more = '';
+    if ( get_page_by_path( 'man-tge-for-sale' ) ) {
+        $more .= '<a class="nbm-btn nbm-btn-white" href="' . esc_url( home_url( '/man-tge-for-sale/' ) ) . '">MAN TGE vans for sale' . nbm_arrow() . '</a>';
+    }
+    if ( get_page_by_path( 'automatic-vans-for-sale' ) ) {
+        $more .= '<a class="nbm-btn nbm-btn-white" href="' . esc_url( home_url( '/automatic-vans-for-sale/' ) ) . '">Automatic vans' . nbm_arrow() . '</a>';
+    }
+    if ( '' === $more ) { return $all; }
+    return '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:34px" class="nbm-branch-links">' . str_replace( 'class="nbm-btn', 'style="margin-top:0" class="nbm-btn', $all . $more ) . '</div>';
+}
+
+// 7. Blog thumbnails without a description use the post title.
+function nbm_thumb_alt( $post_id ) {
+    $alt = trim( (string) get_post_meta( (int) get_post_thumbnail_id( $post_id ), '_wp_attachment_image_alt', true ) );
+    return '' !== $alt ? $alt : wp_strip_all_tags( get_the_title( $post_id ) );
+}
+
+// 7. Van pages: unique headings and titles of up to 65 characters.
+/** "New MAN TGE ... Panel Van" plus the colour, the plate for used vans, and the stock number only when another van in stock would otherwise share the heading. */
+function nbm_vehicle_heading_base( $post_id ) {
+    $h      = nbm_vehicle_heading( $post_id );
+    $colour = trim( (string) nbm_f( 'colour', $post_id ) );
+    if ( '' !== $colour ) { $h .= ', ' . ucwords( strtolower( $colour ) ); }
+    $plate = preg_replace( '/[^0-9]/', '', (string) nbm_f( 'plate', $post_id ) );
+    if ( 'used' === strtolower( (string) nbm_f( 'condition', $post_id ) ) && '' !== $plate ) { $h .= ', ' . $plate . ' Plate'; }
+    return $h;
+}
+function nbm_vehicle_heading_full( $post_id ) {
+    static $counts = null;
+    if ( null === $counts ) {
+        $counts = array();
+        foreach ( get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'numberposts' => 300, 'fields' => 'ids' ) ) as $v ) {
+            $k = nbm_vehicle_heading_base( $v );
+            $counts[ $k ] = isset( $counts[ $k ] ) ? $counts[ $k ] + 1 : 1;
+        }
+    }
+    $h = nbm_vehicle_heading_base( $post_id );
+    if ( isset( $counts[ $h ] ) && $counts[ $h ] > 1 ) {
+        $ref = strtoupper( substr( preg_replace( '/[^a-z0-9]/i', '', (string) get_post_meta( $post_id, 'vehicle_id', true ) ), -6 ) );
+        if ( '' !== $ref ) { $h .= ' (Stock No. ' . $ref . ')'; }
+    }
+    return $h;
+}
+/** Title tag: the fullest version that fits in 65 characters, without the stock reference. */
+function nbm_vehicle_title( $post_id ) {
+    $len    = function ( $t ) { return function_exists( 'mb_strlen' ) ? mb_strlen( $t ) : strlen( $t ); };
+    $cond   = ucfirst( strtolower( (string) nbm_f( 'condition', $post_id ) ) );
+    $pre    = ( 'New' === $cond || 'Used' === $cond ) ? $cond . ' ' : '';
+    $label  = str_replace( ' 4WD', ' 4x4', nbm_vehicle_short_label( $post_id, false ) );
+    $lite   = trim( preg_replace( '/\s+/', ' ', str_replace( ' BiTurbo', '', $label ) ) );
+    $colour = trim( (string) nbm_f( 'colour', $post_id ) );
+    $c      = '' !== $colour ? ', ' . ucwords( strtolower( $colour ) ) : '';
+    foreach ( array( $pre . $label . $c . ' | Steadplan', $pre . $label . ' | Steadplan', $pre . $lite . $c . ' | Steadplan',
+        $pre . $lite . ' | Steadplan', $pre . $lite . $c, $pre . $lite ) as $t ) {
+        if ( $len( $t ) <= 65 ) { return $t; }
+    }
+    $t   = $pre . $lite;
+    $cut = substr( $t, 0, 65 );
+    return rtrim( substr( $cut, 0, (int) strrpos( $cut, ' ' ) ) );
+}
+
+// 5. Automatic vans page (/automatic-vans-for-sale/): created once, with its own template.
+add_action( 'init', function () {
+    if ( 'yes' === get_option( 'nbm_auto_page_v1' ) ) { return; }
+    if ( ! add_option( 'nbm_auto_page_v1_lock', time(), '', 'no' ) ) { return; }
+    if ( ! get_page_by_path( 'automatic-vans-for-sale' ) ) {
+        wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Automatic Vans for Sale',
+            'post_name' => 'automatic-vans-for-sale', 'post_content' => '', 'page_template' => 'template-automatic.php' ) );
+    }
+    update_option( 'nbm_auto_page_v1', 'yes', false );
+    delete_option( 'nbm_auto_page_v1_lock' );
+}, 32 );
+/** Live automatic stock: how many vans, and how many vans in stock overall. */
+function nbm_auto_stock() {
+    static $s = null;
+    if ( null !== $s ) { return $s; }
+    $ids = get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'numberposts' => 300, 'fields' => 'ids',
+        'meta_query' => array( array( 'key' => 'transmission', 'value' => 'Automatic' ) ) ) );
+    $all = get_posts( array( 'post_type' => 'vehicle', 'post_status' => 'publish', 'numberposts' => 300, 'fields' => 'ids' ) );
+    return $s = array( 'ids' => $ids, 'count' => count( $ids ), 'all' => count( $all ) );
+}
+
+// 7. Titles: blog posts over 60 characters (shortened by hand) and the automatic vans page.
+add_filter( 'wpseo_title', function ( $title ) {
+    if ( is_page( 'automatic-vans-for-sale' ) ) { return 'Automatic Vans for Sale | MAN TGE Automatic | Steadplan'; }
+    if ( is_singular( 'post' ) ) {
+        $short = array(
+            2604 => 'The MAN TGE for Urban Deliveries in Manchester | Steadplan',
+            2565 => 'Van Types by Industry: The Right Van for Your Trade',
+            2547 => 'How Interest Rates Shape the Commercial Vehicle Industry',
+            2509 => 'Why Regular Servicing Is Essential for Your MAN Van',
+            2461 => 'Fleet Management for Small Businesses: Best Practices',
+            2444 => "The Benefits of MAN's Eco-Friendly Commercial Vehicles",
+            2359 => 'Van Buying Guide 2026: How to Choose the Right Van',
+            2311 => 'Winter Van Maintenance Checklist: Keep Your Van on the Road',
+            2264 => 'Van Conversion Services: Endless Possibilities | Steadplan',
+            2232 => 'Apprenticeships and Long-Term Careers at Steadplan',
+            2163 => 'The 2025 MAN TGE: Take Your Business to the Next Level',
+        );
+        $id = get_queried_object_id();
+        if ( isset( $short[ $id ] ) ) { return $short[ $id ]; }
+    }
+    return $title;
+}, 60 );
+
+// 7. Meta descriptions: the policy pages, /category/article/ and the automatic vans page.
+add_filter( 'wpseo_metadesc', function ( $desc ) {
+    if ( is_page( 3 ) ) { return 'How Steadplan handles your personal information: when and why it is collected, how it is used and shared, and how it is kept secure.'; }
+    if ( is_page( 1111 ) ) { return 'Which cookies steadplan.co.uk uses and what they do, including the strictly necessary cookies the site needs to work.'; }
+    if ( is_page( 1402 ) ) { return "Steadplan's general terms and conditions for contracts to supply new MAN vehicles, which apply to orders placed with Steadplan Truck and Trailer Sales Ltd."; }
+    if ( is_category( 'article' ) ) { return 'Every Steadplan article in one place: MAN TGE news, van buying guides, finance and leasing explainers, and servicing tips.'; }
+    if ( is_page( 'automatic-vans-for-sale' ) ) {
+        $a = nbm_auto_stock();
+        return ( $a['count'] ? $a['count'] . ' automatic' : 'Automatic' ) . ' vans for sale at Steadplan, most of them new MAN TGEs. Photos, prices and full specs from our live stock list, with finance and leasing available.';
+    }
+    return $desc;
+}, 60 );
+
+// 6. Every blog post ends with a link to the matching sales page.
+function nbm_post_sales_link( $post_id ) {
+    $map = array(
+        'tge'         => array( '/man-tge-for-sale/', 'MAN TGE vans for sale' ),
+        'leasing'     => array( '/leasing/', 'Van leasing' ),
+        'maintenance' => array( '/maintenance/', 'Van servicing and maintenance' ),
+        'showroom'    => array( '/showroom/', 'New and used vans for sale' ),
+        'conversions' => array( '/conversions/', 'Van conversions' ),
+        'fleet'       => array( '/fleet-sales/', 'Fleet sales' ),
+        'careers'     => array( '/careers/', 'Careers at Steadplan' ),
+    );
+    $by_id = array( 2604 => 'tge', 2163 => 'tge', 2368 => 'tge', 2444 => 'tge', 2509 => 'maintenance', 2608 => 'maintenance',
+        2311 => 'maintenance', 2402 => 'leasing', 2346 => 'leasing', 2597 => 'leasing', 2547 => 'leasing', 2359 => 'showroom',
+        2297 => 'showroom', 2565 => 'showroom', 2461 => 'fleet', 2264 => 'conversions', 2232 => 'careers', 869 => 'careers' );
+    if ( isset( $by_id[ $post_id ] ) ) {
+        $k = $by_id[ $post_id ];
+    } else {
+        $t = strtolower( get_the_title( $post_id ) );
+        $k = false !== strpos( $t, 'tge' ) ? 'tge' : ( preg_match( '/financ|leas|interest/', $t ) ? 'leasing'
+            : ( preg_match( '/servic|maintenance|breakdown|repair/', $t ) ? 'maintenance' : ( false !== strpos( $t, 'conversion' ) ? 'conversions'
+            : ( false !== strpos( $t, 'fleet' ) ? 'fleet' : ( preg_match( '/apprentic|career/', $t ) ? 'careers' : 'showroom' ) ) ) ) );
+    }
+    return '<p class="nbm-related"><strong>Related:</strong> <a href="' . esc_url( home_url( $map[ $k ][0] ) ) . '">' . esc_html( $map[ $k ][1] ) . '</a></p>';
+}
+add_filter( 'the_content', function ( $content ) {
+    if ( is_singular( 'post' ) && in_the_loop() && is_main_query() ) { $content .= nbm_post_sales_link( get_the_ID() ); }
+    return $content;
+}, 20 );

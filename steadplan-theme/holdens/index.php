@@ -53,14 +53,14 @@ $paged = $wp_query->get( 'paged' );
 
                                     <?php if (has_post_thumbnail()) { ?>
                                         <span class="featured-image">
-                                            <?php the_post_thumbnail('blogFeatured'); ?>
+                                            <?php the_post_thumbnail('blogFeatured', array( 'alt' => nbm_thumb_alt( get_the_ID() ) )); // NBM 1.5.0 ?>
                                         </span>
                                     <?php } ?>
  
                                 </a>
 
                                 <div class="blogTitle second" style="opacity:0;transform:translateY(50px);">
-                                    <h1 class="arrowTitle">Featured Article</h1>
+                                    <h1 class="arrowTitle">MAN TGE News and Van Buying Guides</h1>
                                     <h2 class="entry-title"><?php the_title(); ?></h2>
                                     <div class="bottom">
                                         <a class="arrowButton" href="<?php the_permalink(); ?>">
@@ -123,7 +123,7 @@ $paged = $wp_query->get( 'paged' );
                         <a href="<?php the_permalink(); ?>" style="display;block;">    
                             <?php if (has_post_thumbnail()) { ?>
                                 <div class="featured-image imageTarget" style="opacity:0;">
-                                    <?php the_post_thumbnail('blogThumb'); ?>
+                                    <?php the_post_thumbnail('blogThumb', array( 'alt' => nbm_thumb_alt( get_the_ID() ) )); // NBM 1.5.0 ?>
                                 </div>
                             <?php } ?>
                         </a>

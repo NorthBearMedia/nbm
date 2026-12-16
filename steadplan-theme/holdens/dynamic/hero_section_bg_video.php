@@ -33,10 +33,15 @@
             ?>
         <div class="wrapper">
             <div class="titleWrapper">
-                <?php if ( is_front_page() ) : // NBM: say what Steadplan sells in the main heading (Hal, 9 Dec). ?>
-                <h1 class="<?php the_sub_field('center_the_title'); ?> revealTitle"><span class="nbm-kicker" style="display:block;font-size:clamp(14px,1.5vw,19px);letter-spacing:.08em;text-transform:uppercase;color:#e3f74d;margin-bottom:14px;font-weight:600;line-height:1.3">New &amp; used MAN TGE vans for sale</span><?php the_sub_field('main_title'); ?></h1>
-                <h2 class="<?php the_sub_field('center_the_title'); ?>">One of the UK's leading MAN TGE dealers: new and used vans, leasing, conversions and servicing from our Leeds, Burnley and Rochdale branches.</h2>
-                <?php elseif ( function_exists( 'nbm_branch_kicker' ) && '' !== ( $nbmKicker = nbm_branch_kicker( get_queried_object_id() ) ) ) : // NBM 1.4.2: branch pages say "Vans for sale in Leeds" in the heading. ?>
+                <?php if ( is_front_page() ) : // NBM 1.5.0: the keyword line is the H1; the slogan keeps the old heading's look (nbm_h1look_css). ?>
+                <?php echo nbm_h1look_css(); ?>
+                <div class="<?php the_sub_field('center_the_title'); ?> revealTitle nbm-h1look"><h1 class="nbm-kicker" style="display:block;font-size:clamp(14px,1.5vw,19px);letter-spacing:.08em;text-transform:uppercase;color:#e3f74d;margin:0 0 14px;font-weight:600;line-height:1.3;max-width:none;text-align:inherit">New &amp; Used MAN TGE Vans for Sale</h1><?php the_sub_field('main_title'); ?></div>
+                <h2 class="<?php the_sub_field('center_the_title'); ?>">One of the UK's leading <a class="nbm-h2-link" href="<?php echo esc_url( home_url( '/man-tge-for-sale/' ) ); ?>">MAN TGE</a> dealers: new and used vans, leasing, conversions and servicing from our Leeds, Burnley and Rochdale branches, covering the north west and Yorkshire.</h2>
+                <?php elseif ( function_exists( 'nbm_branch_h1' ) && '' !== ( $nbmH1 = nbm_branch_h1( get_queried_object_id() ) ) ) : // NBM 1.5.0: Leeds and Burnley: "Vans for Sale in Leeds" is the H1. ?>
+                <?php echo nbm_h1look_css(); ?>
+                <div class="<?php the_sub_field('center_the_title'); ?> revealTitle nbm-h1look"><h1 class="nbm-kicker" style="display:block;font-size:clamp(14px,1.5vw,19px);letter-spacing:.08em;text-transform:uppercase;color:#e3f74d;margin:0 0 14px;font-weight:600;line-height:1.3;max-width:none;text-align:inherit"><?php echo esc_html( $nbmH1 ); ?></h1><?php the_sub_field('main_title'); ?></div>
+                <h2 class="<?php the_sub_field('center_the_title'); ?>"><?php the_sub_field('sub_title'); ?></h2>
+                <?php elseif ( function_exists( 'nbm_branch_kicker' ) && '' !== ( $nbmKicker = nbm_branch_kicker( get_queried_object_id() ) ) ) : // NBM 1.4.2 (Rochdale, unchanged until sales there are confirmed). ?>
                 <h1 class="<?php the_sub_field('center_the_title'); ?> revealTitle"><span class="nbm-kicker" style="display:block;font-size:clamp(14px,1.5vw,19px);letter-spacing:.08em;text-transform:uppercase;color:#e3f74d;margin-bottom:14px;font-weight:600;line-height:1.3"><?php echo esc_html( $nbmKicker ); ?></span><?php the_sub_field('main_title'); ?></h1>
                 <h2 class="<?php the_sub_field('center_the_title'); ?>"><?php the_sub_field('sub_title'); ?></h2>
                 <?php else : ?>
