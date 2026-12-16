@@ -24,11 +24,12 @@ function slug(s) {
 // ── The Send button ─────────────────────────────────────────────────────
 // A report that went to the owner only (a preview, or one the sense check
 // held) carries a button in his copy: "Send this to <client>". It is a
-// signed link, good for 14 days and for one send, so he can release a
-// report from his phone without opening the console. The link names the
+// signed link, good for 3 days and for one send, so he can release a
+// report from his phone. The page it opens needs him to be signed in to
+// Pulse (server.js), so the email alone is not enough to send a report. The link names the
 // stored PDF, which is fixed before the email is written; the signature
 // is made with a secret that never leaves this server.
-const SEND_LINK_DAYS = 14;
+const SEND_LINK_DAYS = 3;
 function sendSecret() {
   let secret = getSetting('release_secret');
   if (!secret) { secret = randomBytes(32).toString('hex'); setSetting('release_secret', secret); }
