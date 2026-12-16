@@ -120,7 +120,7 @@ function overviewFrom(row) {
   };
 }
 
-function friendlyRef(host) {
+function friendlyRef(host, ownHost = '') {
   if (!host) return 'Direct';
   // Hosts arrive scheme-prefixed from Fathom; label the bare host. AI
   // assistants are named before anything else: the old social-media rule
@@ -128,11 +128,18 @@ function friendlyRef(host) {
   // "t.co", so ChatGPT referrals were being labelled Social media.
   const h = bareHost(host);
   if (!h) return 'Direct';
+  // A visit that "came from" the site's own address is someone already
+  // on it (a new tab, a form or payment page handing them back), not a
+  // site that sent them: IWPG's November report listed iwpg.co.uk as the
+  // source of 9% of its own visits. Those are Direct.
+  if (ownHost && (h === ownHost || h.endsWith('.' + ownHost))) return 'Direct';
   const ai = aiLabelFor(h);
   if (ai) return `${ai} (AI)`;
   if (/google\./.test(h)) return 'Google search';
   if (/bing\./.test(h)) return 'Bing';
   if (/duckduckgo/.test(h)) return 'DuckDuckGo';
+  // search.yahoo.com, uk.search.yahoo.com, r.search.yahoo.com: one name.
+  if (/(^|\.)yahoo\./.test(h)) return 'Yahoo';
   // Name the platform: several hosts all labelled "Social media" printed
   // as three identical rows in Richford's report.
   if (/facebook|^fb\.(com|me)$/.test(h)) return 'Facebook';
@@ -153,7 +160,10 @@ function mergeChannels(list) {
 
 // Returns a block in the same shape report-data builds for GA4, tagged with
 // a sourceLabel so the report can say where the numbers came from.
-export async function gatherFathom(fathomSiteId, start, end) {
+// `domain` is the site's own address, so visits it "referred" to itself
+// are counted as Direct.
+export async function gatherFathom(fathomSiteId, start, end, domain = '') {
+  const ownHost = bareHost(domain);
   const prev = previousPeriod(start, end);
   const [cur, prv, ts, pages, refs, devices, prvDays] = await Promise.all([
     agg(fathomSiteId, { aggregates: AGG, date_from: start, date_to: end }),
@@ -194,7 +204,7 @@ export async function gatherFathom(fathomSiteId, start, end) {
     prevFirstDay: prvDays.map(r => String(r.date || r.date_formatted || '').slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0] || null,
     timeseries,
     topPages: pages.map(r => ({ path: r.pathname || '/', title: '', views: num(r.pageviews), sessions: num(r.visits) })),
-    channels: mergeChannels(refs.map(r => ({ channel: friendlyRef(r.referrer_hostname), sessions: num(r.visits) }))),
+    channels: mergeChannels(refs.map(r => ({ channel: friendlyRef(r.referrer_hostname, ownHost), sessions: num(r.visits) }))),
     devices: devices.map(r => ({ device: r.device_type || 'unknown', sessions: num(r.visits) })),
   };
 }

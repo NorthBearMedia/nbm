@@ -1,6 +1,7 @@
 // Background jobs:
 //  · hourly  — send any reports whose next_report_at has passed
-//  · 03:40   — snapshot yesterday's Microsoft Clarity numbers for every site
+//  · 00:05   — snapshot yesterday's Microsoft Clarity numbers for every site
+//              (again at 00:40 and 01:15 in case the first try failed)
 // Times run in the configured timezone (default Europe/London).
 import cron from 'node-cron';
 import { readdirSync, statSync, unlinkSync } from 'fs';
@@ -152,20 +153,23 @@ export async function sendDueReports() {
   return due.length;
 }
 
-export async function syncAllClarity() {
+// `force` (the admin's "Sync Clarity" button) also pulls outside the
+// window just after midnight; see syncSite for what that stores.
+export async function syncAllClarity({ force = false } = {}) {
   try { findProjectsFromTokens(); shareTokens(); joinSharedIfEmpty(); } catch (err) { console.error(`[clarity] matching sites to projects failed: ${err.message}`); }
   const sites = db.prepare(`SELECT * FROM sites WHERE active = 1 AND clarity_api_token != ''`).all();
-  let synced = 0;
+  let synced = 0, approximate = false;
   for (const site of sites) {
     try {
-      const r = await syncSite(site);
+      const r = await syncSite(site, new Date(), { force });
+      if (r.approximate) approximate = true;
       if (r.synced) synced += r.sites || 1;
     } catch (err) {
       console.error(`[clarity] sync failed for ${site.client_name}: ${err.message}`);
     }
   }
-  if (synced) console.log(`[clarity] snapshotted ${synced} site(s)`);
-  return synced;
+  if (synced) console.log(`[clarity] snapshotted ${synced} site(s)${approximate ? ' (forced outside the midnight window: last 24 hours, marked approximate)' : ''}`);
+  return force ? { synced, approximate } : synced;
 }
 
 // Delete stored PDFs that no report row refers to (left behind by sends
@@ -189,12 +193,14 @@ export function pruneOrphanReports() {
 export function startScheduler() {
   initialiseSchedules();
   cron.schedule('5 * * * *', () => hourlyRun().catch(e => console.error('[scheduler]', e)), { timezone: config.timezone, noOverlap: true });
-  // Clarity's API only exposes yesterday, so a day the 03:40 run is missed
-  // (redeploy, API blip) would be a permanent hole — the 13:40 pass and the
-  // boot catch-up are second and third chances at the same snapshot.
-  cron.schedule('40 3 * * *', () => syncAllClarity().catch(e => console.error('[clarity]', e)), { timezone: config.timezone, noOverlap: true });
-  cron.schedule('40 13 * * *', () => syncAllClarity().catch(e => console.error('[clarity]', e)), { timezone: config.timezone, noOverlap: true });
-  setTimeout(() => syncAllClarity().catch(e => console.error('[clarity]', e)), 15_000);
+  // Clarity only answers "the last 24 hours from now", so the pull is made
+  // just after midnight, when that IS yesterday (see nearMidnight in
+  // clarity.js). 00:40 and 01:15 are second and third chances at the same
+  // snapshot; a pull at any other time of day is not stored, and a night
+  // missed altogether is recovered the next night from the 48-hour export.
+  for (const at of ['5 0', '40 0', '15 1']) {
+    cron.schedule(`${at} * * *`, () => syncAllClarity().catch(e => console.error('[clarity]', e)), { timezone: config.timezone, noOverlap: true });
+  }
   // Hourly rolling database backups (kept: last 48) + one shortly after boot.
   cron.schedule('50 * * * *', () => backupDatabase().catch(e => console.error('[backup]', e))
     .then(() => { try { pruneOrphanReports(); } catch (e) { console.error('[reports]', e.message); } }), { timezone: config.timezone, noOverlap: true });
@@ -261,7 +267,7 @@ export function startScheduler() {
   }, 120_000);
   setTimeout(() => runRound().catch(e => console.error('[monitor]', e.message)), 20_000);
   setTimeout(() => runDailyChecks().catch(e => console.error('[monitor-daily]', e.message)), 90_000);
-  console.log(`[scheduler] running (timezone ${config.timezone}) — reports hourly, Clarity 03:40+13:40, DB backup hourly`);
+  console.log(`[scheduler] running (timezone ${config.timezone}) — reports hourly, Clarity 00:05 (retries 00:40, 01:15), DB backup hourly`);
   console.log('[monitor] site monitoring every 5 minutes, certificate and domain dates daily at 04:10');
   console.log('[google-watch] owner email at 08:00 on weekdays');
 }

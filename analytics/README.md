@@ -87,9 +87,10 @@ opens with a 3-step wizard:
 **Optional:** Microsoft Clarity per site — auto-connect detects the
 project ID if Clarity is installed; you only paste the API token
 (clarity.microsoft.com → project → Settings → Data Export → Generate
-token). Clarity's API only exposes the last 1–3 days, so Pulse snapshots
-nightly at 03:40 and the Clarity section fills up from the day you
-connect it.
+token). Clarity's API only answers "the last 24 hours from now", so Pulse
+snapshots just after midnight UK time (00:05, with retries at 00:40 and
+01:15) to store real calendar days. The Clarity section fills up from the
+day you connect it.
 
 ### Your actual to-do list
 
