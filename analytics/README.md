@@ -39,16 +39,16 @@ signs admin login cookies. Without it Pulse generates one on first boot
 and keeps it in the database on the volume. Changing it signs every
 browser out.
 
+…and **attach a Volume** mounted at `/data` with env `DATA_DIR=/data`
+(without it the database and PDFs are wiped on each deploy). Railway
+gives you a URL — open it, log in.
+
 Recommended: an off-site backup. Set `BACKUP_S3_ENDPOINT`,
 `BACKUP_S3_BUCKET`, `BACKUP_S3_KEY_ID` and `BACKUP_S3_SECRET` (a private
 bucket on Backblaze B2 or Cloudflare R2) and Pulse copies its database
 there every night at 02:20, keeping about a month. The hourly backups
 live on the same volume as the database, so this is the copy that
 survives losing the volume. See `lib/offsite.js`.
-
-…and **attach a Volume** mounted at `/data` with env `DATA_DIR=/data`
-(without it the database and PDFs are wiped on each deploy). Railway
-gives you a URL — open it, log in.
 
 A Dockerfile is included, so a Hostinger VPS (or anything that runs
 Docker or Node 20+) works exactly the same way.
