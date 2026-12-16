@@ -4,6 +4,7 @@
 // aggregate over the stored history.
 import db, { getSetting, setSetting } from '../database.js';
 import { addDays, todayISO } from './dates.js';
+import { config } from '../config.js';
 
 const API_URL = 'https://www.clarity.ms/export-data/api/v1/project-live-insights';
 
@@ -168,21 +169,98 @@ export function shareTokens() {
 // for half an hour, so one bad morning cannot spend the day's allowance.
 const sharedFetch = new Map(); // token -> { date already fetched, failedAt }
 
+// Clarity cannot be asked for a calendar day. Its export is "the last 24
+// (or 48, or 72) hours from the moment of asking". So the only way to
+// store a real day is to ask just after midnight, when the last 24 hours
+// ARE yesterday. Asked at 03:40 the answer was 03:40 to 03:40, and the
+// afternoon and restart catch-ups filed half of today under yesterday.
+// A pull is only stored when it is made in the first 90 minutes of the
+// day (configured timezone); the scheduler asks at 00:05, 00:40 and 01:15.
+const WINDOW_MINUTES = 90;
+export function nearMidnight(now = new Date()) {
+  const [h, m] = now.toLocaleTimeString('en-GB', { timeZone: config.timezone, hour12: false, hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
+  return (h % 24) * 60 + m <= WINDOW_MINUTES;
+}
+
+// The handful of figures aggregate() reads from one stored day.
+function figuresOf(payload) {
+  const traffic = metricInfo(payload, 'Traffic') || {};
+  const sub = name => Number(metricInfo(payload, name)?.subTotal || 0);
+  return {
+    sessions: Number(traffic.totalSessionCount || 0), bots: Number(traffic.totalBotSessionCount || 0),
+    dead: sub('DeadClickCount'), rage: sub('RageClickCount'), quick: sub('QuickbackClick'), errors: sub('ScriptErrorCount'),
+    scroll: metricInfo(payload, 'ScrollDepth')?.averageScrollDepth ?? null,
+    active: metricInfo(payload, 'EngagementTime')?.activeTime ?? null,
+  };
+}
+
+// A night that was missed altogether is not lost: the next night's
+// 48-hour export, less its 24-hour one, is the missed day. Counts are
+// taken away; the two averages are un-weighted by visits, which is how
+// Clarity reaches them. Returns a payload in the stored shape, or null
+// when the two exports do not fit together (a count that would go
+// negative), in which case nothing is stored rather than a guess.
+export function dayBefore(twoDays, lastDay) {
+  const two = figuresOf(twoDays), one = figuresOf(lastDay);
+  const counts = ['sessions', 'bots', 'dead', 'rage', 'quick', 'errors'];
+  const d = Object.fromEntries(counts.map(k => [k, two[k] - one[k]]));
+  if (counts.some(k => !Number.isFinite(d[k]) || d[k] < 0)) return null;
+  const mean = k => {
+    if (two[k] == null || !d.sessions) return null;
+    const v = (Number(two[k]) * two.sessions - Number(one[k] ?? 0) * one.sessions) / d.sessions;
+    return Number.isFinite(v) && v >= 0 ? v : null;
+  };
+  const out = [
+    { metricName: 'Traffic', information: [{ totalSessionCount: d.sessions, totalBotSessionCount: d.bots }] },
+    { metricName: 'DeadClickCount', information: [{ subTotal: d.dead }] },
+    { metricName: 'RageClickCount', information: [{ subTotal: d.rage }] },
+    { metricName: 'QuickbackClick', information: [{ subTotal: d.quick }] },
+    { metricName: 'ScriptErrorCount', information: [{ subTotal: d.errors }] },
+  ];
+  const scroll = mean('scroll'), active = mean('active');
+  if (scroll != null) out.push({ metricName: 'ScrollDepth', information: [{ averageScrollDepth: scroll }] });
+  if (active != null) out.push({ metricName: 'EngagementTime', information: [{ activeTime: active }] });
+  return out;
+}
+
 // Pull yesterday's numbers for one site and store them. Skips silently if
-// already snapshotted (so the scheduler can run safely more than once).
-export async function syncSite(site) {
+// already snapshotted (so the scheduler can run safely more than once),
+// and outside the window just after midnight (see nearMidnight).
+export async function syncSite(site, now = new Date()) {
   const token = site.clarity_api_token;
   if (!token) return { skipped: true };
-  const date = addDays(todayISO(), -1);
-  const has = id => db.prepare('SELECT id FROM clarity_snapshots WHERE site_id = ? AND snapshot_date = ?').get(id, date);
+  if (!nearMidnight(now)) return { skipped: true, outsideWindow: true };
+  const date = addDays(todayISO(), -1), missed = addDays(date, -1);
+  const hasOn = (id, day) => db.prepare('SELECT id FROM clarity_snapshots WHERE site_id = ? AND snapshot_date = ?').get(id, day);
+  const has = id => hasOn(id, date);
   if (has(site.id)) return { skipped: true };
-  const save = (id, payload) => db.prepare(
+  const saveOn = (id, day, payload) => db.prepare(
     'INSERT OR REPLACE INTO clarity_snapshots (site_id, snapshot_date, payload) VALUES (?, ?, ?)'
-  ).run(id, date, JSON.stringify(payload));
+  ).run(id, day, JSON.stringify(payload));
+  const save = (id, payload) => saveOn(id, date, payload);
+  // The day before yesterday is only "missed" for a site that was being
+  // recorded before it: a site connected yesterday has no hole to fill.
+  const hole = id => !hasOn(id, missed) && db.prepare('SELECT 1 FROM clarity_snapshots WHERE site_id = ? AND snapshot_date < ? LIMIT 1').get(id, missed);
+  // Fill the hole for each site that has one, from one extra 48-hour
+  // export. Never fatal: yesterday is already stored by the time it runs.
+  const recover = async (sites, byPage, lastDayFor) => {
+    const need = sites.filter(s => hole(s.id));
+    if (!need.length) return;
+    try {
+      const two = await fetchLiveInsights(token, 2, { byPage });
+      for (const s of need) {
+        const figures = dayBefore(byPage ? splitForSite(two, s.domain) : two, lastDayFor(s));
+        if (figures) saveOn(s.id, missed, figures);
+        else console.warn(`[clarity] ${s.domain}: could not work out ${missed} from the 48-hour export, left empty`);
+      }
+    } catch (err) { console.warn(`[clarity] recovering ${missed} failed: ${err.message}`); }
+  };
 
   const others = db.prepare('SELECT id, domain FROM sites WHERE active = 1 AND clarity_api_token = ? AND id != ?').all(token, site.id);
   if (!others.length) {
-    save(site.id, await fetchLiveInsights(token, 1));
+    const payload = await fetchLiveInsights(token, 1);
+    save(site.id, payload);
+    await recover([site], false, () => payload);
     return { synced: true, date };
   }
 
@@ -209,6 +287,7 @@ export async function syncSite(site) {
     save(s.id, figures);
     stored++;
   }
+  await recover([site, ...others], true, s => splitForSite(payload, s.domain));
   return stored ? { synced: true, date, sites: stored } : { skipped: true };
 }
 
@@ -226,7 +305,13 @@ export function aggregate(siteId, start, end) {
   if (!rows.length) return null;
 
   const totals = { sessions: 0, botSessions: 0, deadClicks: 0, rageClicks: 0, quickBacks: 0, scriptErrors: 0 };
-  let scrollSum = 0, scrollCount = 0, engagedSum = 0, engagedCount = 0;
+  // Scroll depth and time on site are each day's average, so the period's
+  // figure weights every day by its visits: a plain average of the days
+  // let a Sunday with 3 visits count as much as a Tuesday with 300. The
+  // plain average is kept only for when no day has a visit count at all.
+  const scroll = { sum: 0, weight: 0, plain: 0, days: 0 }, engaged = { sum: 0, weight: 0, plain: 0, days: 0 };
+  const add = (acc, value, visits) => { acc.sum += value * visits; acc.weight += visits; acc.plain += value; acc.days++; };
+  const mean = acc => (acc.weight ? acc.sum / acc.weight : acc.days ? acc.plain / acc.days : null);
 
   for (const row of rows) {
     let payload;
@@ -240,10 +325,11 @@ export function aggregate(siteId, start, end) {
     totals.rageClicks += Number(metricInfo(payload, 'RageClickCount')?.subTotal || 0);
     totals.quickBacks += Number(metricInfo(payload, 'QuickbackClick')?.subTotal || 0);
     totals.scriptErrors += Number(metricInfo(payload, 'ScriptErrorCount')?.subTotal || 0);
-    const scroll = metricInfo(payload, 'ScrollDepth');
-    if (scroll && scroll.averageScrollDepth != null) { scrollSum += Number(scroll.averageScrollDepth); scrollCount++; }
+    const visits = Number(traffic?.totalSessionCount || 0);
+    const depth = metricInfo(payload, 'ScrollDepth');
+    if (depth && depth.averageScrollDepth != null) add(scroll, Number(depth.averageScrollDepth), visits);
     const engage = metricInfo(payload, 'EngagementTime');
-    if (engage && engage.activeTime != null) { engagedSum += Number(engage.activeTime); engagedCount++; }
+    if (engage && engage.activeTime != null) add(engaged, Number(engage.activeTime), visits);
   }
 
   return {
@@ -260,8 +346,8 @@ export function aggregate(siteId, start, end) {
     rageClicks: totals.rageClicks,
     quickBacks: totals.quickBacks,
     scriptErrors: totals.scriptErrors,
-    avgScrollDepth: scrollCount ? scrollSum / scrollCount : null,
-    avgActiveTimeSeconds: engagedCount ? engagedSum / engagedCount : null,
+    avgScrollDepth: mean(scroll),
+    avgActiveTimeSeconds: mean(engaged),
   };
 }
 
