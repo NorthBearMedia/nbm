@@ -88,7 +88,10 @@ export async function sendHeldReminder() {
     lines.push(url ? `Send it: ${url}` : 'Send it from Pulse: open the site, then History.', '');
   }
   lines.push('This reminder comes once a day until each report is sent, or a newer report for that site goes to the client.');
-  return sendAlert('held-reminder', held.length === 1 ? `HELD REPORT still waiting: ${held[0].client_name}` : `${held.length} HELD REPORTS still waiting`, lines.join('\n'));
+  // The alert's name carries today's date, so each day is its own alert:
+  // one reminder today (however many hourly runs call this), and another
+  // tomorrow, for as long as anything is still held.
+  return sendAlert(`held-reminder:${todayISO()}`, held.length === 1 ? `HELD REPORT still waiting: ${held[0].client_name}` : `${held.length} HELD REPORTS still waiting`, lines.join('\n'), { once: true });
 }
 
 // The hourly run: reports that are due, then any alert still waiting, then
