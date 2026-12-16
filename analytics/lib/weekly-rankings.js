@@ -318,7 +318,7 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
       const robot = getGoogleServiceAccount()?.client_email || 'the Pulse robot';
       warnings.push(`Pulse could not read Google Analytics property ${site.ga4_property_id} (${short(err, 220)}). In Analytics open Admin, Property access management, and give Viewer access to ${robot} or to ${owner}.`);
     }
-  } else warnings.push('No Google Analytics property is set for this site, so "Search visits in Analytics" is left out.');
+  } else warnings.push('No Google Analytics property is set for this site, so "Search engine visits in Analytics" is left out.');
 
   // Enquiries. Fathom's events are the count whenever they have anything
   // for the days in question. Analytics key events stand in only when
@@ -387,16 +387,22 @@ export function weeklyCells(data) {
   const s = data.search, lastWeek = data.period.partial ? 'same days last week' : 'last week';
   const versus = prev => (prev == null ? '' : `${n0(prev)} ${lastWeek}`);
   const cells = [
-    { label: 'Visitors from Google', value: n0(s.clicks), note: weekChange(s.clicks, s.prevClicks), sub: versus(s.prevClicks) },
-    { label: 'Non-brand Google visitors', value: n0(s.nonBrandClicks), note: weekChange(s.nonBrandClicks, s.prevNonBrandClicks), sub: versus(s.prevNonBrandClicks) },
+    { label: 'Clicks from Google', value: n0(s.clicks), note: weekChange(s.clicks, s.prevClicks), sub: versus(s.prevClicks) },
+    { label: 'Non-brand clicks from Google', value: n0(s.nonBrandClicks), note: weekChange(s.nonBrandClicks, s.prevNonBrandClicks), sub: versus(s.prevNonBrandClicks) },
   ];
-  if (data.visits) cells.push({ label: 'Search visits in Analytics', value: n0(data.visits.organic), note: weekChange(data.visits.organic, data.visits.prevOrganic), sub: versus(data.visits.prevOrganic) });
+  if (data.visits) cells.push({ label: 'Search engine visits in Analytics', value: n0(data.visits.organic), note: weekChange(data.visits.organic, data.visits.prevOrganic), sub: versus(data.visits.prevOrganic) });
   const e = data.enquiries;
   if (e) {
     const from = e.began && e.began > data.period.start ? `Counted from ${formatDate(e.began, { day: 'numeric', month: 'short' })}` : e.began ? 'First full week counted' : e.mixed ? 'Not compared' : '';
     cells.push({ label: 'Enquiries', value: n0(e.count), note: from ? { kind: 'level', text: from } : weekChange(e.count, e.prevCount), sub: from ? '' : versus(e.prevCount) });
   }
   return cells;
+}
+
+// Why the two search figures in the headline row are not the same number.
+// Only said when both are on the page.
+export function searchFiguresNote(data) {
+  return data.visits ? 'Clicks from Google are counted by Google itself. Search engine visits in Analytics also take in Bing and other search engines, but only visitors who accept cookies, so the two never match exactly.' : '';
 }
 
 export function enquiryNote(data) {
@@ -424,7 +430,7 @@ export function weeklyStory(data) {
   const pageOne = data.keywords.filter(onPageOne);
   const lines = [];
 
-  let lead = `Google sent ${n0(s.clicks)} visitor${s.clicks === 1 ? '' : 's'} to the website ${p.partial ? 'so far this week' : 'this week'}`;
+  let lead = `The website had ${n0(s.clicks)} click${s.clicks === 1 ? '' : 's'} from Google ${p.partial ? 'so far this week' : 'this week'}`;
   // The sentence and the number beside it must agree: a change too small
   // to call up or down in the row below is not called one here either.
   if (s.prevClicks == null) lead += '.';

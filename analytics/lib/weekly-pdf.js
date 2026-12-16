@@ -11,7 +11,7 @@ import PDFDocument from 'pdfkit';
 import { join } from 'path';
 import { formatDate } from './dates.js';
 import { A4, M, CW, C, DARK, PAPER, FONTS, FONT_DIR, LOGO, CAP_H, MONO_OFF, MONO_H, clean, line, label, display, para, paraH, hRule, vRule, blocks } from './pdf.js';
-import { weeklyStory, weeklyCells, moveText, enquiryNote, onPageOne, spanText } from './weekly-rankings.js';
+import { weeklyStory, weeklyCells, moveText, enquiryNote, searchFiguresNote, onPageOne, spanText } from './weekly-rankings.js';
 
 const nf = new Intl.NumberFormat('en-GB');
 const n0 = v => nf.format(Math.round(v || 0));
@@ -180,7 +180,7 @@ function notesBlock(doc, x, y, w, data, d, bottom) {
 
 function smallPrint(data) {
   const exact = data.keywords.some(k => k.exact) ? ' A row marked EXACT is that one search on its own.' : '';
-  return [`Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.${exact}`, enquiryNote(data)].filter(Boolean).join(' ');
+  return [`Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.${exact}`, searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
 }
 
 function build(data, d) {
