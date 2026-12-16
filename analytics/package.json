@@ -9,7 +9,8 @@
     "dev": "node --watch server.js",
     "sample-report": "node scripts/sample-report.js",
     "sync-clarity": "node scripts/sync-clarity.js",
-    "send-due": "node scripts/send-due.js"
+    "send-due": "node scripts/send-due.js",
+    "test": "node --import ./test/setup.js --test test/*.test.js"
   },
   "author": "North Bear Media",
   "license": "UNLICENSED",

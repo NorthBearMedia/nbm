@@ -292,3 +292,6 @@ export async function testConnection() {
   await listSites();
   return true;
 }
+
+// For the tests only (test/referrers.test.js).
+export { friendlyRef, mergeChannels };
