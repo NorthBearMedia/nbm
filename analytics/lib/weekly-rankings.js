@@ -304,6 +304,8 @@ async function fathomEnquiries(fathom, site, win, today) {
     first,
     count: between(all, win.start, win.dataEnd),
     prevCount: between(all, win.prev.start, win.prev.end),
+    // The whole of the week before, for the sense check on a part week.
+    prevWeekCount: between(all, win.prev.start, addDays(win.prev.start, 6)),
     parts: wanted.map((name, i) => ({ name, count: between(series[i], win.start, win.dataEnd) })),
   };
 }
@@ -449,7 +451,8 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
     data.enquiries = { source: 'ga4', count: keyEvents.cur, prevCount: thenBy === 'ga4' ? keyEvents.prev : null, began: null,
       mixed: thenBy === 'fathom', parts: [], events: keyNames, leftOut: keyLeft,
       // Fathom's side of the story, for the notes and the sense check.
-      fathomFrom: f && !begun ? f.first : null, fathomQuiet: begun, fathomPrevCount: f && f.first <= win.prev.end ? f.prevCount : null };
+      fathomFrom: f && !begun ? f.first : null, fathomQuiet: begun, fathomPrevCount: f && f.first <= win.prev.end ? f.prevCount : null,
+      fathomPrevWeek: f && f.first <= addDays(win.prev.start, 6) ? f.prevWeekCount : null };
   }
   return data;
 }
@@ -578,8 +581,11 @@ export function weeklyCheck(data, { staleNotes = false } = {}) {
   const e = data.enquiries;
   // A count that needs no cookies does not fall to nothing in a week
   // while Analytics still sees enquiries, unless its tracking has stopped.
-  if (!p.partial && e?.source === 'ga4' && e.fathomQuiet && e.fathomPrevCount > 0) {
-    holds.push(`Fathom counted no enquiries this week after ${n0(e.fathomPrevCount)} the week before, while Google Analytics recorded ${n0(e.count)}. The enquiry tracking on the site may have stopped: check the forms and the phone and email links. As it stands the report uses the Analytics count.`);
+  // A part week is checked too, against the whole of the week before: a
+  // quiet Monday a week ago must not hide a tracker that has stopped.
+  const fathomBefore = p.partial ? e?.fathomPrevWeek : e?.fathomPrevCount;
+  if (e?.source === 'ga4' && e.fathomQuiet && fathomBefore > 0) {
+    holds.push(`Fathom ${p.partial ? 'has counted no enquiries so far this week' : 'counted no enquiries this week'} after ${n0(fathomBefore)} ${p.partial ? 'in the whole of the week before' : 'the week before'}, while Google Analytics recorded ${n0(e.count)}. The enquiry tracking on the site may have stopped: check the forms and the phone and email links. As it stands the report uses the Analytics count.`);
   }
   const story = weeklyStory(data);
   // The wording is checked for a figure that failed to fill in. The
