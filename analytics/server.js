@@ -377,6 +377,12 @@ function cleanSiteBody(body) {
     if (body[f] !== undefined) out[f] = String(body[f] ?? '').trim();
   }
   // Stored encrypted, like the keys in Settings (database.js).
+  // With the secret key missing or wrong a new token could only be stored
+  // as plain text, so it is refused until the key is put right. The rest
+  // of the form is not saved either: the owner is told and tries again.
+  if (out.clarity_api_token && secretsState() === 'locked') {
+    throw Object.assign(new Error('The Clarity token was not saved, and nor was anything else on this form: PULSE_SECRET_KEY in Railway is missing or is not the key this database was encrypted with. Put the right key back and redeploy, or clear the token box to save the rest.'), { status: 400 });
+  }
   if (out.clarity_api_token) out.clarity_api_token = sealSecret(out.clarity_api_token);
   if (out.report_frequency && !['weekly', 'monthly', 'quarterly', 'none'].includes(out.report_frequency)) {
     out.report_frequency = 'monthly';
