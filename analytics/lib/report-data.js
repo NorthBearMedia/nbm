@@ -7,7 +7,7 @@ import * as clarity from './clarity.js';
 import { gatherFathom, fathomMonthly } from './fathom.js';
 import { getFathomToken } from './runtime-config.js';
 import { previousPeriod, todayISO, addDays } from './dates.js';
-import { parseKeySearch } from './weekly-rankings.js';
+import { parseKeySearch, matchesKeySearch, brandMatcher } from './weekly-rankings.js';
 import { reportUptime } from './monitor.js';
 import { gaAiTraffic, fathomAiTraffic } from './ai-traffic.js';
 import { buildStory } from './story.js';
@@ -250,8 +250,8 @@ export async function gatherReportData(site, start, end, opts = {}) {
 
         // Target keywords: where does the site rank for the searches the
         // OWNER cares about — even when they earn no clicks (GSC's top-N
-        // misses those entirely). Deep query list fetched once, matched
-        // fuzzily (either string contains the other). "Not appearing yet"
+        // misses those entirely). Deep query list fetched once and matched
+        // on whole words (see below). "Not appearing yet"
         // is an honest, useful answer — but only when the deep fetch itself
         // succeeded and the property has data: a failed/empty pull must not
         // masquerade as "you rank for nothing".
@@ -296,20 +296,17 @@ export async function gatherReportData(site, start, end, opts = {}) {
 
           if (!kws.length) return;
           if (deep == null) return; // fetch failed — skip the table rather than lie
-          // A search counts towards a key search when it contains the
-          // phrase, or is a shorter form of it. A one-word search is not a
-          // shorter form of anything: for a firm called "Smith Haulage" the
-          // bare surname "smith" (position 22, people looking for any
-          // Smith) was being averaged into "smith haulage" (position 7),
-          // and the report told the firm it was off page one for its own
-          // name. Measured on ten sites' real searches for one month, this
-          // moves 7 of 66 key searches, none by much more than a place, and
-          // changes nobody's page-one count.
-          const match = (rows, { keyword: kw, exact }) => (rows || []).filter(r => {
-            const q = r.query.toLowerCase().trim();
-            if (exact) return q.replace(/\s+/g, ' ') === kw;
-            return q.includes(kw) || (kw.includes(q) && q.includes(' '));
-          });
+          // A search counts towards a key search by the same rule the
+          // weekly report uses (matchesKeySearch): it holds every word of
+          // the key search as a whole word, so a longer search still counts
+          // and "van" no longer takes in "caravan". The old rule compared
+          // letters, and also let a shorter search count towards a longer
+          // key search. A search that names the business is kept out of the
+          // other key searches, as in the weekly, so "steadplan man tge"
+          // cannot flatter "man tge".
+          const isBrand = brandMatcher(site);
+          const match = (rows, key) => (rows || []).filter(r =>
+            matchesKeySearch(r.query, key) && (key.exact || isBrand(key.keyword) || !isBrand(r.query)));
           // Position is the impression-weighted average over the matching
           // searches, the same way Google averages. The best single match
           // flattered the table: "recovery driver jobs" read 1.0 here (from
