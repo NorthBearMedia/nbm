@@ -114,6 +114,11 @@ export function startScheduler() {
   cron.schedule('50 * * * *', () => backupDatabase().catch(e => console.error('[backup]', e))
     .then(() => { try { pruneOrphanReports(); } catch (e) { console.error('[reports]', e.message); } }), { timezone: config.timezone, noOverlap: true });
   setTimeout(() => backupDatabase('boot').catch(e => console.error('[backup]', e)), 30_000);
+  // A nightly copy to a bucket outside this volume (lib/offsite.js). Does
+  // nothing until the BACKUP_S3_* variables are set.
+  const offsite = async () => { const { offsiteBackup } = await import('./offsite.js'); return offsiteBackup(); };
+  cron.schedule('20 2 * * *', () => offsite().catch(e => console.error('[offsite]', e.message)), { timezone: config.timezone, noOverlap: true });
+  setTimeout(() => offsite().catch(e => console.error('[offsite]', e.message)), 5 * 60_000);
   // Website monitoring: every site's homepage every five minutes, and the
   // certificate and domain dates once a day. The first round waits for
   // the app to settle after boot; the daily pass runs once per calendar
