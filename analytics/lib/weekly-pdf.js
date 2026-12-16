@@ -208,8 +208,7 @@ function build(data, d) {
 
   doc.rect(0, 0, A4.w, A4.h).fill(C.paper);
   doc.rect(0, 0, A4.w, headH).fill(C.ink);
-  label(doc, 'P100', M, 24, { color: C.green, font: 'monoM' });
-  label(doc, 'North Bear Pulse // Weekly Google rankings', M + 34, 24, { color: th.faint });
+  label(doc, 'North Bear Pulse // Weekly Google rankings', M, 24, { color: th.faint });
   label(doc, `Prepared ${formatDate(new Date().toISOString().slice(0, 10))}`, M + CW / 2, 24, { color: th.faint, width: CW / 2, align: 'right' });
   hRule(doc, M, 38, CW, th.rule);
   // The logo on the left; on the right, whose page this is and which week.
@@ -267,7 +266,7 @@ function build(data, d) {
   para(doc, small, M, footTop, { size: d.small, width: CW, lineGap: 1.5, color: PAPER.quiet });
   hRule(doc, M, FOOT_Y, CW, C.ruleP);
   label(doc, 'North Bear Media // northbearmedia.co.uk // info@northbearmedia.co.uk', M, FOOT_Y + 10, { color: C.muted, size: 6, width: CW * 0.7 });
-  label(doc, 'P100 // Page 1 of 1', M + CW * 0.6, FOOT_Y + 10, { color: C.muted, size: 6, width: CW * 0.4, align: 'right' });
+  label(doc, 'Page 1 of 1', M + CW * 0.6, FOOT_Y + 10, { color: C.muted, size: 6, width: CW * 0.4, align: 'right' });
   doc.end();
   return { done, fits: wanted <= bottom + 0.5, notesCut };
 }
