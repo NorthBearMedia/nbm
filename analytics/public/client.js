@@ -398,7 +398,8 @@ function googleSection(d, ctx) {
     const queries = (d.search.topQueries || []).slice(0, 10);
     if (queries.length) {
       const mv = q => {
-        if (q.positionChange == null) return `<span class="mv${q.prevPosition == null ? ' good' : ''}">${q.prevPosition == null ? 'New' : ''}</span>`;
+        const isNew = q.prevPosition == null && !q.prevUnknown;
+        if (q.positionChange == null) return `<span class="mv${isNew ? ' good' : ''}">${isNew ? 'New' : ''}</span>`;
         return placesHtml(q.positionChange, 'mv').replace(/^<div/, '<span').replace(/div>$/, 'span>');
       };
       h += `<div class="panel gap">

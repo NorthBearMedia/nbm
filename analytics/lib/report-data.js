@@ -92,6 +92,19 @@ function firstVisitDay(block) {
   return withVisits[0] || days.map(t => t.date).sort()[0] || null;
 }
 
+// Google's deepest list of searches for one period.
+const DEEP = 1000;
+
+// A "search" that is only a few digits ("443") is a port number or a
+// slip of the keys, not something a client can read anything into. It
+// is left out of the lists of searches; the click and impression totals
+// still count it. Anything with a letter in it stays, and so does a long
+// run of digits, which is usually someone looking up a phone number.
+export const isJunkSearch = query => {
+  const q = String(query ?? '');
+  return !/\p{L}/u.test(q) && q.replace(/\D/g, '').length < 7;
+};
+
 async function attempt(name, warnings, fn) {
   try { return await fn(); } catch (err) {
     warnings.push(`${name}: ${err.message}`);
@@ -230,17 +243,28 @@ export async function gatherReportData(site, start, end, opts = {}) {
       const [summary, prevSummary, topQueries, prevQueries] = await Promise.all([
         attempt('Search summary', warnings, () => gsc.fetchSummary(url, start, end)),
         attempt('Search comparison', warnings, () => gsc.fetchSummary(url, prev.start, prev.end)),
-        attempt('Search top queries', warnings, () => gsc.fetchTopQueries(url, start, end)),
-        attempt('Search previous queries', warnings, () => gsc.fetchTopQueries(url, prev.start, prev.end, 50)),
+        // A few more than are shown, so the table is still full once
+        // searches that are not words (see isJunkSearch) are taken out.
+        attempt('Search top queries', warnings, () => gsc.fetchTopQueries(url, start, end, 20)),
+        // The period before, as deep as Google gives it. "New" beside a
+        // search used to mean "not in last period's top 50", which is
+        // true of plenty of searches the site has shown for all year.
+        attempt('Search previous queries', warnings, () => gsc.fetchTopQueries(url, prev.start, prev.end, DEEP)),
       ]);
       if (summary) {
         // Per-query ranking movement: previous position by query (lower
         // position = better ranking, so previous − current = places GAINED).
         const prevPos = new Map((prevQueries || []).map(q => [q.query, q.position]));
-        const queries = (topQueries || []).map(q => ({
+        // A search missing from the earlier list is only "new" when that
+        // list is whole: a failed pull, or one cut off at the limit, cannot
+        // show the search was not there. Renderers print "New" only when
+        // prevUnknown is not set.
+        const prevWhole = Boolean(prevQueries) && prevQueries.length < DEEP;
+        const queries = (topQueries || []).filter(q => !isJunkSearch(q.query)).slice(0, 10).map(q => ({
           ...q,
           prevPosition: prevPos.has(q.query) ? prevPos.get(q.query) : null,
           positionChange: prevPos.has(q.query) ? (prevPos.get(q.query) - q.position) : null, // + = moved up
+          ...(!prevPos.has(q.query) && !prevWhole ? { prevUnknown: true } : {}),
         }));
         // Connected-but-silent (all-zeros) is different from not-connected:
         // renderers show "no search activity recorded yet" instead of a
@@ -260,10 +284,10 @@ export async function gatherReportData(site, start, end, opts = {}) {
         const kws = String(site.target_keywords || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean).slice(0, 15)
           .map(parseKeySearch).filter(Boolean);
         if (!empty) {
-          const DEEP = 1000;
-          const [deep, prevDeep, pages, prevPages] = await Promise.all([
+          // Last period's deep list was fetched above, for the "New" check.
+          const prevDeep = prevQueries;
+          const [deep, pages, prevPages] = await Promise.all([
             attempt('Search target keywords', warnings, () => gsc.fetchTopQueries(url, start, end, DEEP)),
-            attempt('Search target keywords (prev)', warnings, () => gsc.fetchTopQueries(url, prev.start, prev.end, DEEP)),
             attempt('Search pages', warnings, () => gsc.fetchTopPages(url, start, end, 25)),
             attempt('Search pages (prev)', warnings, () => gsc.fetchTopPages(url, prev.start, prev.end, 100)),
           ]);
@@ -288,7 +312,7 @@ export async function gatherReportData(site, start, end, opts = {}) {
           if (deep && prevDeep && prevDeep.length && deep.length < DEEP && prevDeep.length < DEEP) {
             const seen = new Set(prevDeep.map(r => r.query));
             data.search.newQueries = deep
-              .filter(r => !seen.has(r.query) && r.impressions >= 10)
+              .filter(r => !seen.has(r.query) && r.impressions >= 10 && !isJunkSearch(r.query))
               .sort((a, b) => b.impressions - a.impressions)
               .slice(0, 8)
               .map(r => ({ query: r.query, impressions: r.impressions, clicks: r.clicks, position: r.position }));

@@ -1117,7 +1117,7 @@ function googleSection(ctx, y) {
   if (queries.length) {
     y = room(ctx, y, 42 + Math.min(queries.length, 3) * 20);
     y = subhead(doc, th, M, y, CW, 'The searches people found you with', 'Top by clicks');
-    const mv = r => (r.positionChange == null ? (r.prevPosition == null ? { text: 'New', kind: 'up' } : null) : moveNote(r.positionChange));
+    const mv = r => (r.positionChange == null ? (r.prevPosition == null && !r.prevUnknown ? { text: 'New', kind: 'up' } : null) : moveNote(r.positionChange));
     y = table(ctx, th, M, y, [
       { label: 'Search', key: 'query', width: CW - 316, font: 'semi' },
       { label: 'Clicks', key: 'clicks', width: 56, align: 'right', format: fmtInt },
