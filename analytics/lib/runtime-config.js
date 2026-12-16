@@ -5,6 +5,8 @@
 import { config } from '../config.js';
 import { getSetting, setSetting, secretsState } from '../database.js';
 
+const LOCKED = 'Keys and passwords cannot be saved just now: PULSE_SECRET_KEY in Railway is missing or is not the key this database was encrypted with. Put the right key back, redeploy, then save again.';
+
 function pick(settingKey, envValue) {
   const v = getSetting(settingKey);
   return v !== null && v !== '' ? v : envValue;
@@ -106,8 +108,6 @@ export function getDeliveryMode() {
   return pick('delivery_mode', 'test') === 'live' ? 'live' : 'test';
 }
 
-const LOCKED = 'Keys and passwords cannot be saved just now: PULSE_SECRET_KEY in Railway is missing or is not the key this database was encrypted with. Put the right key back, redeploy, then save again.';
-
 export function saveGoogleServiceAccount(json) {
   let parsed;
   try { parsed = typeof json === 'string' ? JSON.parse(json) : json; }
@@ -124,12 +124,12 @@ const SETTING_KEYS = ['smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smt
 const KEEP_IF_BLANK = new Set(['smtp_pass', 'hostinger_api_token', 'fathom_api_token', 'anthropic_api_key', 'pagespeed_api_key', 'brightdata_api_key']);
 
 export function saveSettings(body) {
-  if (secretsState() === 'locked' && [...KEEP_IF_BLANK].some(k => String(body[k] ?? '').trim())) throw new Error(LOCKED);
   for (const key of SETTING_KEYS) {
     if (body[key] === undefined) continue;
     const value = String(body[key] ?? '').trim();
     // A blank secret field in the form means "keep the saved one".
     if (KEEP_IF_BLANK.has(key) && value === '') continue;
+    if (KEEP_IF_BLANK.has(key) && secretsState() === 'locked') throw new Error(LOCKED);
     setSetting(key, value);
     if (key === 'brightdata_api_key') setSetting('rank_check_off', 'false');
   }
