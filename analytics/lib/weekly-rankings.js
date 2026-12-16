@@ -583,7 +583,7 @@ export function weeklyCheck(data, { staleNotes = false } = {}) {
   // while Analytics still sees enquiries, unless its tracking has stopped.
   // A part week is checked too, against the whole of the week before: a
   // quiet Monday a week ago must not hide a tracker that has stopped.
-  const fathomBefore = p.partial ? e?.fathomPrevWeek : e?.fathomPrevCount;
+  const fathomBefore = p.partial ? e?.fathomPrevWeek ?? e?.fathomPrevCount : e?.fathomPrevCount;
   if (e?.source === 'ga4' && e.fathomQuiet && fathomBefore > 0) {
     holds.push(`Fathom ${p.partial ? 'has counted no enquiries so far this week' : 'counted no enquiries this week'} after ${n0(fathomBefore)} ${p.partial ? 'in the whole of the week before' : 'the week before'}, while Google Analytics recorded ${n0(e.count)}. The enquiry tracking on the site may have stopped: check the forms and the phone and email links. As it stands the report uses the Analytics count.`);
   }
