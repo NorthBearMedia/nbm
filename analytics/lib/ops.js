@@ -1125,7 +1125,7 @@ export async function sendButtonCatchUp() {
     await sendAlert(`send-button:${r.id}`, `HELD REPORT: ${r.client_name} (${r.period_label}) is still waiting`, [
       `The ${r.period_label} report for ${r.client_name} was held by the sense check and has not gone to the client.`, '',
       `To send it to ${r.sent_to.replace(/HELD→/g, '')}, open this link and confirm:`, url, '',
-      'The link works for 14 days and only once. The report is made again for the same period when you send it.'].join('\n'), { once: true });
+      'The link works for 3 days and only once, and asks you to sign in to Pulse. The report is made again for the same period when you send it.'].join('\n'), { once: true });
     mark(key);
   }
 

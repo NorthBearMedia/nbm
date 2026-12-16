@@ -1162,9 +1162,11 @@ app.post('/api/console/sites', async (req, res) => {
 // ─── The Send button in the owner's copy of a report ─────────────
 // A preview or a held report reaches the owner with a button: "Send this
 // to <client>". The link is signed and names one stored report (see
-// lib/reporter.js), so it needs no login: holding the owner's email is
-// the authority, as it is for a password reset. Opening the link only
-// shows a page that asks him to confirm. Nothing is sent on a GET, because
+// lib/reporter.js). It also needs the owner's session: not signed in, he
+// lands on the sign-in page and comes straight back, so the email on its
+// own (forwarded, or read in a mailbox someone else can open) cannot send
+// a report to a client. Opening the link only shows a page that asks him
+// to confirm. Nothing is sent on a GET, because
 // mail scanners and link previews follow every link in an email.
 const sendTaps = { at: 0, n: 0 };
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1179,13 +1181,20 @@ function sendPage(title, body, status = 200) {
 }
 function sendLinkProblem(found) {
   const say = (title, line, status) => sendPage(title, `<p class="hint" style="margin-top:10px;line-height:1.6">${line}</p>`, status);
-  if (found.state === 'expired') return say('This button has run out', 'Send buttons work for 14 days. Open Pulse, find the site, open History and send the report from there.', 410);
+  if (found.state === 'expired') return say('This button has run out', 'Send buttons work for 3 days. Open Pulse, find the site, open History and send the report from there.', 410);
   if (found.state === 'sent') return say('Already sent', `This report has already gone to ${h((found.recipients || []).join(', '))}. Nothing was sent again.`, 200);
   if (found.state === 'client') return say('Already with the client', `This report went to ${h((found.recipients || []).join(', '))} at the time. Nothing was sent again.`, 200);
   return say('This link does not match a report', 'The link may not have been copied in full, or the report is no longer stored. Open Pulse, find the site and open History.', 404);
 }
+// The sign-in page only comes back to a link of the right shape (login.js).
+function sendNeedsSignIn(req, res) {
+  if (isValidSession(req.cookies?.pulse_session)) return false;
+  res.redirect(`/login?next=${encodeURIComponent(`/send/${req.params.token}`)}`);
+  return true;
+}
 app.get('/send/:token', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  if (sendNeedsSignIn(req, res)) return;
   const found = reportForSendLink(req.params.token);
   if (found.state !== 'ready') { const [status, page] = sendLinkProblem(found); return res.status(status).type('html').send(page); }
   const held = String(found.report.sent_to || '').startsWith('HELD→');
@@ -1198,6 +1207,7 @@ ${held && found.report.error ? `<p class="hint" style="margin-top:10px;line-heig
 });
 app.post('/send/:token', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  if (sendNeedsSignIn(req, res)) return;
   if (Date.now() - sendTaps.at > 60_000) { sendTaps.at = Date.now(); sendTaps.n = 0; }
   if (++sendTaps.n > 20) return res.status(429).type('html').send(sendPage('Too many tries', '<p class="hint" style="margin-top:10px">Wait a minute and press the button again.</p>', 429)[1]);
   const done = await releaseBySendLink(req.params.token);
