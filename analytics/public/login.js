@@ -10,6 +10,6 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   // Only that one shape of address is honoured, so a link can never send
   // the owner anywhere else.
   const next = new URLSearchParams(location.search).get('next') || '';
-  if (res.ok) location.href = /^\/watch\/\d{1,9}$/.test(next) ? next : '/';
+  if (res.ok) location.href = /^\/watch\/\d{1,9}$/.test(next) || /^\/send\/[A-Za-z0-9_-]+\.\d+\.[a-f0-9]{64}$/.test(next) ? next : '/';
   else document.getElementById('error').textContent = data.error || 'Login failed';
 });

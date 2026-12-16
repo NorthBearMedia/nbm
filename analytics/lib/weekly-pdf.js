@@ -11,7 +11,7 @@ import PDFDocument from 'pdfkit';
 import { join } from 'path';
 import { formatDate } from './dates.js';
 import { A4, M, CW, C, DARK, PAPER, FONTS, FONT_DIR, LOGO, CAP_H, MONO_OFF, MONO_H, clean, line, label, display, para, paraH, hRule, vRule, blocks } from './pdf.js';
-import { weeklyStory, weeklyCells, moveText, enquiryNote, onPageOne, spanText } from './weekly-rankings.js';
+import { weeklyStory, weeklyCells, moveText, enquiryNote, searchFiguresNote, onPageOne, spanText } from './weekly-rankings.js';
 
 const nf = new Intl.NumberFormat('en-GB');
 const n0 = v => nf.format(Math.round(v || 0));
@@ -141,7 +141,7 @@ function moversBlock(doc, x, y, w, data, d, draw) {
     if (draw) {
       const color = m.rose ? th.up : th.faint;
       arrow(doc, x, y + (rowH - 5) / 2 - 1.5, m.rose, color);
-      const move = `${m.rose ? 'Up' : 'Down'} ${Math.abs(m.movement).toFixed(1)} to ${m.position.toFixed(1)}`;
+      const move = `${m.rose ? 'Up' : 'Down'} ${Math.abs(m.movement).toFixed(1)} to position ${m.position.toFixed(1)}`;
       doc.font('med').fontSize(d.body - 0.5);
       const mw = doc.widthOfString(move);
       line(doc, m.query, x + 11, y + 1.5, { font: 'semi', size: d.body, color: th.fg, width: w - 11 - mw - 10 });
@@ -150,7 +150,7 @@ function moversBlock(doc, x, y, w, data, d, draw) {
     }
     y += rowH;
   }
-  const foot = 'Searches outside the list above and without your name, shown at least 10 times in both weeks.';
+  const foot = 'Searches for what you offer, outside the list above and without your name, shown at least 10 times in both weeks.';
   y += 5;
   return y + (draw ? para(doc, foot, x, y, { size: d.small, width: w, lineGap: 1.5, color: th.quiet }) : paraH(doc, foot, { size: d.small, width: w, lineGap: 1.5 }));
 }
@@ -180,7 +180,8 @@ function notesBlock(doc, x, y, w, data, d, bottom) {
 
 function smallPrint(data) {
   const exact = data.keywords.some(k => k.exact) ? ' A row marked EXACT is that one search on its own.' : '';
-  return [`Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.${exact}`, enquiryNote(data)].filter(Boolean).join(' ');
+  const own = data.keywords.some(k => k.brand) ? ' The page one count leaves out searches for your own name.' : '';
+  return [`Position is where you rank on Google: 1 is the top, and 1 to 10 is page one. Each figure is the average across every search containing those words, weighted by how often each was shown.${exact}${own}`, searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
 }
 
 function build(data, d) {
@@ -208,8 +209,7 @@ function build(data, d) {
 
   doc.rect(0, 0, A4.w, A4.h).fill(C.paper);
   doc.rect(0, 0, A4.w, headH).fill(C.ink);
-  label(doc, 'P100', M, 24, { color: C.green, font: 'monoM' });
-  label(doc, 'North Bear Pulse // Weekly Google rankings', M + 34, 24, { color: th.faint });
+  label(doc, 'North Bear Pulse // Weekly Google rankings', M, 24, { color: th.faint });
   label(doc, `Prepared ${formatDate(new Date().toISOString().slice(0, 10))}`, M + CW / 2, 24, { color: th.faint, width: CW / 2, align: 'right' });
   hRule(doc, M, 38, CW, th.rule);
   // The logo on the left; on the right, whose page this is and which week.
@@ -267,7 +267,7 @@ function build(data, d) {
   para(doc, small, M, footTop, { size: d.small, width: CW, lineGap: 1.5, color: PAPER.quiet });
   hRule(doc, M, FOOT_Y, CW, C.ruleP);
   label(doc, 'North Bear Media // northbearmedia.co.uk // info@northbearmedia.co.uk', M, FOOT_Y + 10, { color: C.muted, size: 6, width: CW * 0.7 });
-  label(doc, 'P100 // Page 1 of 1', M + CW * 0.6, FOOT_Y + 10, { color: C.muted, size: 6, width: CW * 0.4, align: 'right' });
+  label(doc, 'Page 1 of 1', M + CW * 0.6, FOOT_Y + 10, { color: C.muted, size: 6, width: CW * 0.4, align: 'right' });
   doc.end();
   return { done, fits: wanted <= bottom + 0.5, notesCut };
 }

@@ -6,7 +6,7 @@ import { dirname, join } from 'path';
 import { existsSync } from 'fs';
 
 import { config } from './config.js';
-import db, { newDashboardToken, setSetting, getSetting, freshDatabase } from './database.js';
+import db, { newDashboardToken, setSetting, getSetting, freshDatabase, sealSecret, openSecret, secretsState } from './database.js';
 import { setupStatus, saveSettings, saveGoogleServiceAccount, getAppUrl, getEmailBcc, getSmtp, getEmailFrom, getOwnerEmail, getRankKey, removeRankKey } from './lib/runtime-config.js';
 import { startScheduler, syncAllClarity } from './lib/scheduler.js';
 import { runReport, previewReportPdf, reportForSendLink, releaseBySendLink } from './lib/reporter.js';
@@ -226,6 +226,9 @@ app.get('/api/setup-status', requireAdmin, (req, res) => {
     // warning (a detached Railway volume looks exactly like a new install).
     failedReports7d: failed,
     freshDatabase,
+    // 'off' | 'on' | 'locked': whether saved keys and passwords are
+    // stored encrypted (database.js).
+    secrets: secretsState(),
   });
 });
 
@@ -366,15 +369,26 @@ app.get('/api/sites', requireAdmin, (req, res) => {
   res.json(sites.map(siteSummary));
 });
 
-const SITE_FIELDS = ['client_name', 'contact_name', 'contact_emails', 'domain', 'ga4_property_id', 'ga4_measurement_id', 'gsc_site_url', 'clarity_project_id', 'clarity_api_token', 'fathom_site_id', 'report_frequency', 'notes', 'target_keywords', 'weekly_notes'];
+const SITE_FIELDS = ['client_name', 'contact_name', 'contact_emails', 'domain', 'ga4_property_id', 'ga4_measurement_id', 'gsc_site_url', 'clarity_project_id', 'clarity_api_token', 'fathom_site_id', 'report_frequency', 'notes', 'target_keywords', 'weekly_notes', 'enquiry_since'];
 
 function cleanSiteBody(body) {
   const out = {};
   for (const f of SITE_FIELDS) {
     if (body[f] !== undefined) out[f] = String(body[f] ?? '').trim();
   }
+  // Stored encrypted, like the keys in Settings (database.js).
+  // With the secret key missing or wrong a new token could only be stored
+  // as plain text, so it is refused until the key is put right. The rest
+  // of the form is not saved either: the owner is told and tries again.
+  if (out.clarity_api_token && secretsState() === 'locked') {
+    throw Object.assign(new Error('The Clarity token was not saved, and nor was anything else on this form: PULSE_SECRET_KEY in Railway is missing or is not the key this database was encrypted with. Put the right key back and redeploy, or clear the token box to save the rest.'), { status: 400 });
+  }
+  if (out.clarity_api_token) out.clarity_api_token = sealSecret(out.clarity_api_token);
   if (out.report_frequency && !['weekly', 'monthly', 'quarterly', 'none'].includes(out.report_frequency)) {
     out.report_frequency = 'monthly';
+  }
+  if (out.enquiry_since && !(/^\d{4}-\d{2}-\d{2}$/.test(out.enquiry_since) && !isNaN(Date.parse(out.enquiry_since)))) {
+    throw Object.assign(new Error('"Enquiry counting began" needs a date, for example 2026-12-01, or leave it blank.'), { status: 400 });
   }
   // Validate contact emails at save time — a typo'd address otherwise only
   // surfaces months later as a silently failing scheduled report. Accepts
@@ -406,11 +420,11 @@ app.post('/api/sites', requireAdmin, (req, res) => {
   const freq = data.report_frequency || 'monthly';
   // Key searches and the weekly notes are saved with a new site too: the
   // form offers both, and a weekly site depends on them from its first run.
-  const info = db.prepare(`INSERT INTO sites (client_name, contact_name, contact_emails, domain, ga4_property_id, ga4_measurement_id, gsc_site_url, clarity_project_id, clarity_api_token, fathom_site_id, report_frequency, notes, target_keywords, weekly_notes, dashboard_token, next_report_at)
-    VALUES (@client_name, @contact_name, @contact_emails, @domain, @ga4_property_id, @ga4_measurement_id, @gsc_site_url, @clarity_project_id, @clarity_api_token, @fathom_site_id, @report_frequency, @notes, @target_keywords, @weekly_notes, @token, @next)`)
+  const info = db.prepare(`INSERT INTO sites (client_name, contact_name, contact_emails, domain, ga4_property_id, ga4_measurement_id, gsc_site_url, clarity_project_id, clarity_api_token, fathom_site_id, report_frequency, notes, target_keywords, weekly_notes, enquiry_since, dashboard_token, next_report_at)
+    VALUES (@client_name, @contact_name, @contact_emails, @domain, @ga4_property_id, @ga4_measurement_id, @gsc_site_url, @clarity_project_id, @clarity_api_token, @fathom_site_id, @report_frequency, @notes, @target_keywords, @weekly_notes, @enquiry_since, @token, @next)`)
     .run({
       client_name: '', contact_name: '', contact_emails: '', domain: '', ga4_property_id: '', ga4_measurement_id: '',
-      gsc_site_url: '', clarity_project_id: '', clarity_api_token: '', fathom_site_id: '', notes: '', target_keywords: '', weekly_notes: '',
+      gsc_site_url: '', clarity_project_id: '', clarity_api_token: '', fathom_site_id: '', notes: '', target_keywords: '', weekly_notes: '', enquiry_since: '',
       ...data, report_frequency: freq,
       token: newDashboardToken(), next: nextRunAt(freq),
     });
@@ -669,7 +683,7 @@ app.post('/api/sites/:id/test-connections', requireAdmin, async (req, res) => {
     fathom: await check(site.fathom_site_id, () => fathom.gatherFathom(site.fathom_site_id, addDays(todayISO(), -8), addDays(todayISO(), -1))),
     ga4: await check(site.ga4_property_id, () => ga4.testConnection(site.ga4_property_id)),
     gsc: await check(site.gsc_site_url, () => gsc.testConnection(site.gsc_site_url)),
-    clarity: await check(site.clarity_api_token, () => clarity.testConnection(site.clarity_api_token)),
+    clarity: await check(site.clarity_api_token, () => clarity.testConnection(openSecret(site.clarity_api_token))),
   });
 });
 
@@ -819,8 +833,11 @@ app.get('/api/reports/:id/download', requireAdmin, (req, res) => {
 });
 
 app.post('/api/sync-clarity', requireAdmin, async (req, res) => {
-  const synced = await syncAllClarity();
-  res.json({ ok: true, synced });
+  // The owner's own button works at any time of day. Outside the window
+  // just after midnight it can only store the last 24 hours, and only for
+  // sites with nothing stored for yesterday; the answer says so.
+  const { synced, approximate } = await syncAllClarity({ force: true });
+  res.json({ ok: true, synced, approximate });
 });
 
 // Plain-text diagnostic of the entire estate, designed to be copied in one
@@ -1162,9 +1179,11 @@ app.post('/api/console/sites', async (req, res) => {
 // ─── The Send button in the owner's copy of a report ─────────────
 // A preview or a held report reaches the owner with a button: "Send this
 // to <client>". The link is signed and names one stored report (see
-// lib/reporter.js), so it needs no login: holding the owner's email is
-// the authority, as it is for a password reset. Opening the link only
-// shows a page that asks him to confirm. Nothing is sent on a GET, because
+// lib/reporter.js). It also needs the owner's session: not signed in, he
+// lands on the sign-in page and comes straight back, so the email on its
+// own (forwarded, or read in a mailbox someone else can open) cannot send
+// a report to a client. Opening the link only shows a page that asks him
+// to confirm. Nothing is sent on a GET, because
 // mail scanners and link previews follow every link in an email.
 const sendTaps = { at: 0, n: 0 };
 const h = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1179,13 +1198,20 @@ function sendPage(title, body, status = 200) {
 }
 function sendLinkProblem(found) {
   const say = (title, line, status) => sendPage(title, `<p class="hint" style="margin-top:10px;line-height:1.6">${line}</p>`, status);
-  if (found.state === 'expired') return say('This button has run out', 'Send buttons work for 14 days. Open Pulse, find the site, open History and send the report from there.', 410);
+  if (found.state === 'expired') return say('This button has run out', 'Send buttons work for 3 days. Open Pulse, find the site, open History and send the report from there.', 410);
   if (found.state === 'sent') return say('Already sent', `This report has already gone to ${h((found.recipients || []).join(', '))}. Nothing was sent again.`, 200);
   if (found.state === 'client') return say('Already with the client', `This report went to ${h((found.recipients || []).join(', '))} at the time. Nothing was sent again.`, 200);
   return say('This link does not match a report', 'The link may not have been copied in full, or the report is no longer stored. Open Pulse, find the site and open History.', 404);
 }
+// The sign-in page only comes back to a link of the right shape (login.js).
+function sendNeedsSignIn(req, res) {
+  if (isValidSession(req.cookies?.pulse_session)) return false;
+  res.redirect(`/login?next=${encodeURIComponent(`/send/${req.params.token}`)}`);
+  return true;
+}
 app.get('/send/:token', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  if (sendNeedsSignIn(req, res)) return;
   const found = reportForSendLink(req.params.token);
   if (found.state !== 'ready') { const [status, page] = sendLinkProblem(found); return res.status(status).type('html').send(page); }
   const held = String(found.report.sent_to || '').startsWith('HELD→');
@@ -1198,6 +1224,7 @@ ${held && found.report.error ? `<p class="hint" style="margin-top:10px;line-heig
 });
 app.post('/send/:token', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  if (sendNeedsSignIn(req, res)) return;
   if (Date.now() - sendTaps.at > 60_000) { sendTaps.at = Date.now(); sendTaps.n = 0; }
   if (++sendTaps.n > 20) return res.status(429).type('html').send(sendPage('Too many tries', '<p class="hint" style="margin-top:10px">Wait a minute and press the button again.</p>', 429)[1]);
   const done = await releaseBySendLink(req.params.token);

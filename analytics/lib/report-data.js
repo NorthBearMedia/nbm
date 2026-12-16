@@ -7,7 +7,7 @@ import * as clarity from './clarity.js';
 import { gatherFathom, fathomMonthly } from './fathom.js';
 import { getFathomToken } from './runtime-config.js';
 import { previousPeriod, todayISO, addDays } from './dates.js';
-import { parseKeySearch } from './weekly-rankings.js';
+import { parseKeySearch, matchesKeySearch, brandMatcher } from './weekly-rankings.js';
 import { reportUptime } from './monitor.js';
 import { gaAiTraffic, fathomAiTraffic } from './ai-traffic.js';
 import { buildStory } from './story.js';
@@ -92,6 +92,19 @@ function firstVisitDay(block) {
   return withVisits[0] || days.map(t => t.date).sort()[0] || null;
 }
 
+// Google's deepest list of searches for one period.
+const DEEP = 1000;
+
+// A "search" that is only a few digits ("443") is a port number or a
+// slip of the keys, not something a client can read anything into. It
+// is left out of the lists of searches; the click and impression totals
+// still count it. Anything with a letter in it stays, and so does a long
+// run of digits, which is usually someone looking up a phone number.
+export const isJunkSearch = query => {
+  const q = String(query ?? '');
+  return !/\p{L}/u.test(q) && q.replace(/\D/g, '').length < 7;
+};
+
 async function attempt(name, warnings, fn) {
   try { return await fn(); } catch (err) {
     warnings.push(`${name}: ${err.message}`);
@@ -158,7 +171,7 @@ export async function gatherReportData(site, start, end, opts = {}) {
   jobs.push((async () => {
     let fathomBlock = null;
     if (useFathom) {
-      fathomBlock = await attempt('Fathom analytics', warnings, () => gatherFathom(site.fathom_site_id, start, end));
+      fathomBlock = await attempt('Fathom analytics', warnings, () => gatherFathom(site.fathom_site_id, start, end, site.domain));
       // Only lead with Fathom when its history spans the period. A site
       // whose Fathom was connected days ago would otherwise headline a
       // month's report with a couple of days of visits — which is exactly
@@ -169,13 +182,16 @@ export async function gatherReportData(site, start, end, opts = {}) {
     }
     if (!data.ga4 && site.ga4_property_id) {
       const pid = site.ga4_property_id;
-      const [overview, prevOverview, timeseries, topPages, channels, devices] = await Promise.all([
+      const [overview, prevOverview, timeseries, topPages, channels, devices, prevDays] = await Promise.all([
         attempt('Analytics overview', warnings, () => ga4.fetchOverview(pid, start, end)),
         attempt('Analytics comparison', warnings, () => ga4.fetchOverview(pid, prev.start, prev.end)),
         attempt('Analytics daily traffic', warnings, () => ga4.fetchTimeseries(pid, start, end)),
         attempt('Analytics top pages', warnings, () => ga4.fetchTopPages(pid, start, end)),
         attempt('Analytics channels', warnings, () => ga4.fetchChannels(pid, start, end)),
         attempt('Analytics devices', warnings, () => ga4.fetchDevices(pid, start, end)),
+        // Only to learn the first day of the period before that had a
+        // visit (see the partly-tracked check further down). Never fatal.
+        ga4.fetchTimeseries(pid, prev.start, prev.end).catch(() => []),
       ]);
       // GA4 answers all-zeros (not an error) for a property whose tag was
       // never installed — treat that as "not recording" rather than send a
@@ -188,7 +204,11 @@ export async function gatherReportData(site, start, end, opts = {}) {
       // copy (localhost): those hits are not the client's visitors.
       const wrongProperty = integrity.ga?.status === 'mismatch' || integrity.ga?.status === 'dev-only';
       if (wrongProperty) warnings.push(`Analytics: property carries traffic for ${(integrity.ga.hosts || []).join(', ')}, not this site — excluded from the report.`);
-      if (overview && !dead && !wrongProperty) data.ga4 = { sourceLabel: 'Google Analytics', overview, prevOverview, timeseries: timeseries || [], topPages: topPages || [], channels: channels || [], devices: devices || [] };
+      if (overview && !dead && !wrongProperty) data.ga4 = { sourceLabel: 'Google Analytics', overview, prevOverview, timeseries: timeseries || [], topPages: topPages || [], channels: channels || [], devices: devices || [],
+        // Analytics returns a row for every day, zeros included, so the
+        // first day WITH a visit is the one that counts. Fathom's block
+        // carries the same field (fathom.js).
+        prevFirstDay: (prevDays || []).filter(t => Number(t.sessions) > 0).map(t => t.date).sort()[0] || null };
       // Google Analytics is only the better source when it reaches further
       // back than Fathom does. On a new site both begin on the day the
       // tracking code went on, so Analytics covers no more of the period,
@@ -230,17 +250,28 @@ export async function gatherReportData(site, start, end, opts = {}) {
       const [summary, prevSummary, topQueries, prevQueries] = await Promise.all([
         attempt('Search summary', warnings, () => gsc.fetchSummary(url, start, end)),
         attempt('Search comparison', warnings, () => gsc.fetchSummary(url, prev.start, prev.end)),
-        attempt('Search top queries', warnings, () => gsc.fetchTopQueries(url, start, end)),
-        attempt('Search previous queries', warnings, () => gsc.fetchTopQueries(url, prev.start, prev.end, 50)),
+        // A few more than are shown, so the table is still full once
+        // searches that are not words (see isJunkSearch) are taken out.
+        attempt('Search top queries', warnings, () => gsc.fetchTopQueries(url, start, end, 20)),
+        // The period before, as deep as Google gives it. "New" beside a
+        // search used to mean "not in last period's top 50", which is
+        // true of plenty of searches the site has shown for all year.
+        attempt('Search previous queries', warnings, () => gsc.fetchTopQueries(url, prev.start, prev.end, DEEP)),
       ]);
       if (summary) {
         // Per-query ranking movement: previous position by query (lower
         // position = better ranking, so previous − current = places GAINED).
         const prevPos = new Map((prevQueries || []).map(q => [q.query, q.position]));
-        const queries = (topQueries || []).map(q => ({
+        // A search missing from the earlier list is only "new" when that
+        // list is whole: a failed pull, or one cut off at the limit, cannot
+        // show the search was not there. Renderers print "New" only when
+        // prevUnknown is not set.
+        const prevWhole = Boolean(prevQueries) && prevQueries.length < DEEP;
+        const queries = (topQueries || []).filter(q => !isJunkSearch(q.query)).slice(0, 10).map(q => ({
           ...q,
           prevPosition: prevPos.has(q.query) ? prevPos.get(q.query) : null,
           positionChange: prevPos.has(q.query) ? (prevPos.get(q.query) - q.position) : null, // + = moved up
+          ...(!prevPos.has(q.query) && !prevWhole ? { prevUnknown: true } : {}),
         }));
         // Connected-but-silent (all-zeros) is different from not-connected:
         // renderers show "no search activity recorded yet" instead of a
@@ -250,8 +281,8 @@ export async function gatherReportData(site, start, end, opts = {}) {
 
         // Target keywords: where does the site rank for the searches the
         // OWNER cares about — even when they earn no clicks (GSC's top-N
-        // misses those entirely). Deep query list fetched once, matched
-        // fuzzily (either string contains the other). "Not appearing yet"
+        // misses those entirely). Deep query list fetched once and matched
+        // on whole words (see below). "Not appearing yet"
         // is an honest, useful answer — but only when the deep fetch itself
         // succeeded and the property has data: a failed/empty pull must not
         // masquerade as "you rank for nothing".
@@ -260,10 +291,10 @@ export async function gatherReportData(site, start, end, opts = {}) {
         const kws = String(site.target_keywords || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean).slice(0, 15)
           .map(parseKeySearch).filter(Boolean);
         if (!empty) {
-          const DEEP = 1000;
-          const [deep, prevDeep, pages, prevPages] = await Promise.all([
+          // Last period's deep list was fetched above, for the "New" check.
+          const prevDeep = prevQueries;
+          const [deep, pages, prevPages] = await Promise.all([
             attempt('Search target keywords', warnings, () => gsc.fetchTopQueries(url, start, end, DEEP)),
-            attempt('Search target keywords (prev)', warnings, () => gsc.fetchTopQueries(url, prev.start, prev.end, DEEP)),
             attempt('Search pages', warnings, () => gsc.fetchTopPages(url, start, end, 25)),
             attempt('Search pages (prev)', warnings, () => gsc.fetchTopPages(url, prev.start, prev.end, 100)),
           ]);
@@ -288,7 +319,7 @@ export async function gatherReportData(site, start, end, opts = {}) {
           if (deep && prevDeep && prevDeep.length && deep.length < DEEP && prevDeep.length < DEEP) {
             const seen = new Set(prevDeep.map(r => r.query));
             data.search.newQueries = deep
-              .filter(r => !seen.has(r.query) && r.impressions >= 10)
+              .filter(r => !seen.has(r.query) && r.impressions >= 10 && !isJunkSearch(r.query))
               .sort((a, b) => b.impressions - a.impressions)
               .slice(0, 8)
               .map(r => ({ query: r.query, impressions: r.impressions, clicks: r.clicks, position: r.position }));
@@ -296,20 +327,17 @@ export async function gatherReportData(site, start, end, opts = {}) {
 
           if (!kws.length) return;
           if (deep == null) return; // fetch failed — skip the table rather than lie
-          // A search counts towards a key search when it contains the
-          // phrase, or is a shorter form of it. A one-word search is not a
-          // shorter form of anything: for a firm called "Smith Haulage" the
-          // bare surname "smith" (position 22, people looking for any
-          // Smith) was being averaged into "smith haulage" (position 7),
-          // and the report told the firm it was off page one for its own
-          // name. Measured on ten sites' real searches for one month, this
-          // moves 7 of 66 key searches, none by much more than a place, and
-          // changes nobody's page-one count.
-          const match = (rows, { keyword: kw, exact }) => (rows || []).filter(r => {
-            const q = r.query.toLowerCase().trim();
-            if (exact) return q.replace(/\s+/g, ' ') === kw;
-            return q.includes(kw) || (kw.includes(q) && q.includes(' '));
-          });
+          // A search counts towards a key search by the same rule the
+          // weekly report uses (matchesKeySearch): it holds every word of
+          // the key search as a whole word, so a longer search still counts
+          // and "van" no longer takes in "caravan". The old rule compared
+          // letters, and also let a shorter search count towards a longer
+          // key search. A search that names the business is kept out of the
+          // other key searches, as in the weekly, so "steadplan man tge"
+          // cannot flatter "man tge".
+          const isBrand = brandMatcher(site);
+          const match = (rows, key) => (rows || []).filter(r =>
+            matchesKeySearch(r.query, key) && (key.exact || isBrand(key.keyword) || !isBrand(r.query)));
           // Position is the impression-weighted average over the matching
           // searches, the same way Google averages. The best single match
           // flattered the table: "recovery driver jobs" read 1.0 here (from

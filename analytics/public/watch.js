@@ -15,7 +15,7 @@
   const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n0(n)} times`);
   const visitors = n => `${n0(n)} ${n === 1 ? 'visitor' : 'visitors'} from Google`;
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const pageOf = p => (p <= 10.5 ? 'page one' : `about page ${Math.ceil((p - 0.5) / 10)}`);
+  const pageOf = p => (p < 10.05 ? 'page one' : `about page ${Math.max(2, Math.ceil((p - 0.5) / 10))}`);
   let charts = [], lastLoad = 0, shown = null;
 
   // A small builder: h('td', { class: 'num', text: '12' }, child, child).
@@ -208,7 +208,7 @@
     const rows = w.keys.map(k => {
       const d = k.direction, a = k.now, b = k.before, e = k.earlier;
       const strip = h('span', { class: 'strip', role: 'img', 'aria-label': `Shown on ${k.strip.filter(c => c.shown).length} of the last ${k.strip.length} days` }, k.strip.map(c => {
-        const cellNode = h('i', { class: c.shown ? (c.position <= 10.5 ? 'one' : 'lower') : '' });
+        const cellNode = h('i', { class: c.shown ? (c.position < 10.05 ? 'one' : 'lower') : '' });
         hover(cellNode, c.shown ? `Position ${p1(c.position)}` : 'Not shown', [c.label, c.shown ? `Shown ${times(c.shown)}` : '', c.clicks ? visitors(c.clicks) : '']);
         return cellNode;
       }));

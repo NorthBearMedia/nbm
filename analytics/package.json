@@ -9,12 +9,14 @@
     "dev": "node --watch server.js",
     "sample-report": "node scripts/sample-report.js",
     "sync-clarity": "node scripts/sync-clarity.js",
-    "send-due": "node scripts/send-due.js"
+    "send-due": "node scripts/send-due.js",
+    "test": "node --import ./test/setup.js --test test/*.test.js"
   },
   "author": "North Bear Media",
   "license": "UNLICENSED",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.68.0",
+    "aws4": "^1.13.2",
     "better-sqlite3": "^11.7.0",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",

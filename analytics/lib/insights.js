@@ -207,13 +207,10 @@ export function rulesInsights(data) {
 
   const wins = (story?.wins || []).slice(0, 4).map(w => ({ title: w.title, detail: w.detail }));
   const headline = story ? story.verdict.line : `Here is how ${s.domain || s.site} performed.`;
-  const watch = (story?.watch || [])[0];
-  const lead = wins.find(w => !/^Page one of Google/.test(w.title)) || wins[0];
-  const summary = [
-    lead ? `${lead.title}. ${lead.detail}` : '',
-    watch ? `Worth watching: ${watch.title.charAt(0).toLowerCase()}${watch.title.slice(1)} (${watch.detail.replace(/\.$/, '')}).` : '',
-    actions[0] ? `The next step we recommend is below.` : '',
-  ].filter(Boolean).join(' ');
+  // No summary from the rules: it could only repeat the first "what went
+  // well" item from page 1 and the "worth watching" item from the same
+  // page, so page 2 goes straight to the work log and the next steps.
+  const summary = '';
   return shape('rules', {
     headline, summary, wins, actions,
     ask: 'If you have new photos, offers or news, send them over and we will put them to work on the site.',

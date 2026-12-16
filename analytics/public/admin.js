@@ -66,6 +66,15 @@ function alertsHtml() {
       <strong style="color:var(--red)">⚠ Fresh database detected.</strong>
       <span class="hint">This server started with an empty database. On first setup that's normal — but if you had sites configured, the Railway data volume may have detached. Do not re-enter data until you've checked the volume is mounted; a recent backup is in the data volume's <code>backups/</code> folder.</span></div>`;
   }
+  if (setup.secrets === 'locked') {
+    html += `<div class="panel" style="border-color:var(--red);margin-bottom:12px">
+      <strong style="color:var(--red)">⚠ Saved keys and passwords cannot be read.</strong>
+      <span class="hint">The <code>PULSE_SECRET_KEY</code> variable in Railway is missing, or is not the one this database was encrypted with. Email, Google and the other connections will not work until it is put back. Nothing has been lost: set the right key and redeploy.</span></div>`;
+  } else if (setup.secrets === 'off') {
+    html += `<div class="panel" style="border-color:var(--amber, #d9a400);margin-bottom:12px">
+      <strong>Saved keys and passwords are not encrypted yet.</strong>
+      <span class="hint">Add a <code>PULSE_SECRET_KEY</code> variable in Railway (a random string of 32 or more characters, also kept in your password manager) and redeploy. Pulse encrypts everything already saved on the next start.</span></div>`;
+  }
   if (setup.failedReports7d?.length) {
     html += `<div class="panel" style="border-color:var(--red);margin-bottom:12px">
       <strong style="color:var(--red)">⚠ ${setup.failedReports7d.length} report send(s) failed in the last 7 days.</strong>
@@ -344,6 +353,12 @@ function showSettingsModal() {
             <option value="true" ${s.consent_banner ? 'selected' : ''}>On — visitors see an Accept/No thanks bar; tags only load after Accept</option>
           </select>
           <div class="help">Turning this on rolls a North Bear-styled consent banner out to every <strong>file-hosted</strong> site automatically (within the hour, no re-publishing needed). Builder sites (Horizons) need the banner snippet pasted once — it's in each site's <em>Tracking code</em> window. Turning it off rolls the banner back off file-hosted sites the same way.</div></div>
+        <div class="field full"><label>Setup mode (Google)</label>
+          <select name="setup_mode">
+            <option value="false" ${s.setup_mode_until ? '' : 'selected'}>Off. Pulse only reads from Google</option>
+            <option value="true" ${s.setup_mode_until ? 'selected' : ''}>On${s.setup_mode_until ? ` until ${esc(new Date(s.setup_mode_until).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}` : ' for 24 hours'}. Pulse may create Analytics properties and register Search Console sites</option>
+          </select>
+          <div class="help">Leave this off. Switch it on only when adding a new site that needs its Analytics property or Search Console set up, and it switches itself off after a day. The wider Google scopes must also be allowed in Workspace admin for the setup to work.</div></div>
         <div class="field full"><label>App address (used in email links)</label>
           <input name="app_url" value="${esc(s.app_url)}" placeholder="${esc(location.origin)}"></div>
         <div class="field full"><label>Search Console reader (optional)</label>
@@ -585,6 +600,9 @@ function showSiteModal(site = null) {
         <div class="field full"><label>What we did this week (weekly rankings report)</label>
           <textarea name="weekly_notes" rows="5" placeholder="One item per line, e.g. New page for MAN TGE vans, linked from the top menu.">${esc(site?.weekly_notes)}</textarea>
           <div class="help">Only used when the frequency is Weekly and target keywords are set: the report is then the one-page Google rankings sheet, and these lines are printed on it as you wrote them. Update them each week. If they are the same as last week's, the report is held for you to check.</div></div>
+        <div class="field"><label>Enquiry counting began (weekly rankings report)</label>
+          <input type="date" name="enquiry_since" value="${esc(site?.enquiry_since)}">
+          <div class="help">The day the enquiry events (form sent, phone tap, email tap) went live on the site. The report's "Counted from" uses it. Leave blank and it goes by the first enquiry recorded.</div></div>
 
         <div class="full" style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
           <strong style="font-size:13px">Data sources</strong>
@@ -1091,7 +1109,7 @@ $('#syncClarityBtn').onclick = async (e) => {
   e.target.disabled = true; e.target.textContent = 'Syncing…';
   try {
     const r = await api('/api/sync-clarity', { method: 'POST' });
-    toast(`Clarity sync complete — ${r.synced} site(s) snapshotted`);
+    toast(`Clarity sync complete: ${r.synced} site(s) snapshotted${r.approximate ? '. Taken outside the midnight window, so yesterday holds the last 24 hours and is marked approximate' : ''}`);
   } catch (err) { toast(err.message, 'err'); }
   e.target.disabled = false; e.target.textContent = 'Sync Clarity';
 };

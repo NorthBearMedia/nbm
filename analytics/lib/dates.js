@@ -58,9 +58,22 @@ export function periodFor(frequency, mode = 'scheduled') {
   return { start, end, label: formatDate(start, { month: 'long', year: 'numeric' }) };
 }
 
-// The equivalent period immediately before [start, end], for "vs previous
-// period" comparisons.
+// The period to compare [start, end] against. A whole calendar month is
+// set against the whole month before it, and a whole quarter against the
+// whole quarter before: November (30 days) used to be compared with 2 to
+// 31 October, which is not a month anybody recognises. Any other span
+// (a week, the dashboard's last 30 days) is set against the same number
+// of days immediately before it.
 export function previousPeriod(start, end) {
+  const s = new Date(start + 'T12:00:00Z');
+  if (s.getUTCDate() === 1) {
+    const firstOf = months => new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + months, 1, 12)).toISOString().slice(0, 10);
+    for (const span of [1, 3]) {
+      // A quarter starts in January, April, July or October.
+      if (span === 3 && s.getUTCMonth() % 3 !== 0) continue;
+      if (end === addDays(firstOf(span), -1)) return { start: firstOf(-span), end: addDays(start, -1) };
+    }
+  }
   const len = daysBetween(start, end) + 1;
   return { start: addDays(start, -len), end: addDays(start, -1) };
 }

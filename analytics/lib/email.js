@@ -5,7 +5,7 @@ import nodemailer from 'nodemailer';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { getSmtp, getEmailFrom, getEmailBcc, getAppUrl, getOwnerEmail, getReplyTo } from './runtime-config.js';
-import { weeklyStory, weeklyCells, enquiryNote, spanText } from './weekly-rankings.js';
+import { weeklyStory, weeklyCells, enquiryNote, searchFiguresNote, spanText } from './weekly-rankings.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const LOGO = join(__dirname, '..', 'public', 'assets', 'nbm-logo-light-trimmed.png');
@@ -90,7 +90,7 @@ function ownerBanner(check, held, realTo, sendUrl = '') {
   // links cannot send anything), and the client then gets exactly this
   // report without this note.
   const button = sendUrl ? `<div style="margin-top:14px;"><a href="${esc(sendUrl)}" style="display:inline-block;background:#0f1012;color:#ffffff;padding:12px 22px;font-family:${SANS};font-size:13px;font-weight:bold;text-decoration:none;">Send this to ${esc(realTo.join(', '))}</a></div>
-    <div style="margin-top:8px;color:#575b61;">It opens a page that asks you to confirm. The client gets exactly this report, without this yellow note. The button works for 14 days and only once.</div>` : '';
+    <div style="margin-top:8px;color:#575b61;">It opens a page that asks you to confirm. The client gets exactly this report, without this yellow note. You will be asked to sign in to Pulse if you are not already. The button works for 3 days and only once.</div>` : '';
   return `<tr><td style="background:#fff7dc;border-bottom:3px solid #f2c230;padding:18px 32px;font-family:${SANS};font-size:13px;line-height:1.5;color:#16181b;">
     <strong style="font-size:14px;">${title}</strong>
     ${check.holds.length ? `<div style="margin:10px 0 4px;font-weight:bold;">Why:</div><ul style="margin:0;padding-left:18px;">${li(check.holds)}</ul>` : ''}
@@ -253,7 +253,7 @@ function weeklyHtml(site, data, banner = '') {
   const story = weeklyStory(data), cells = weeklyCells(data), name = firstName(site);
   const intro = weeklyIntro(site, data);
   const dashUrl = `${getAppUrl()}/r/${site.dashboard_token}`;
-  const note = enquiryNote(data);
+  const note = [searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
   return `<!doctype html><html><body style="margin:0;padding:0;background:${PAPER};">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:${PAPER};padding:24px 0;"><tr><td align="center">
     <table width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;">
@@ -310,7 +310,7 @@ function weeklyHtml(site, data, banner = '') {
 
 function weeklyText(site, data) {
   const story = weeklyStory(data), cells = weeklyCells(data), name = firstName(site);
-  const note = enquiryNote(data);
+  const note = [searchFiguresNote(data), enquiryNote(data)].filter(Boolean).join(' ');
   const lines = [
     name ? `Hi ${name},` : 'Hello,', '',
     `${weeklyIntro(site, data).join(' ').replace(/^h/, 'H')}`, '',

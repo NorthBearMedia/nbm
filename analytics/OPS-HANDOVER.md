@@ -31,6 +31,13 @@ Google service-account key, Gmail app password).
   `norton@northbearmedia.co.uk` (Workspace super admin).
 - Search Console read = impersonated, read-only (app setting
   `gsc_reader_email`). GA4 read = direct as robot.
+- **Setup mode (Dec 2026).** Day to day Pulse only asks Google for
+  `analytics.readonly` and `webmasters.readonly`. The setup jobs that
+  need more (`analytics.edit`, `siteverification`, `webmasters`) are
+  refused in `lib/google.js` unless Setup mode is on in Settings; it
+  switches itself off after 24 hours. The delegation list in Workspace
+  admin should hold only the two read-only scopes, with the wider ones
+  added back for the day of a setup job and removed after.
 
 ## GA4 properties created remotely (2026-06-11)
 
