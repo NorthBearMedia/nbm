@@ -53,9 +53,9 @@ On first boot the app **creates North Bear Media as customer #1**
 northbearmedia.co.uk for installed GA4/Clarity tags. The admin console
 opens with a 3-step wizard:
 
-1. **Email** — type in a Hostinger mailbox (create one like
-   `reports@northbearmedia.co.uk` in hPanel → Emails first). The wizard
-   sends you a real test email so you *know* it works.
+1. **Email** — type in the mailbox reports are sent from. Live reports go
+   out from `norton@northbearmedia.co.uk`. The wizard sends you a real test
+   email so you *know* it works.
 2. **Google** — four clicks in Google Cloud (the wizard links you to the
    exact pages): create a free project, enable 3 APIs, create a "service
    account" robot, download its key file, paste it into the wizard. Then
@@ -92,11 +92,15 @@ handling "send me a fresh report" requests — is automatic.
 
 ## How reports go out
 
-- **Weekly** → Mondays 07:00, covering the previous Mon–Sun
-- **Monthly** → 1st of the month 07:00, covering the previous month
-- **Quarterly** → 1st of Jan/Apr/Jul/Oct 07:00, covering the previous quarter
+- **Weekly** → Wednesdays 07:00, covering the previous Mon–Sun
+- **Monthly** → 3rd of the month 07:00, covering the previous month
+- **Quarterly** → 3rd of Jan/Apr/Jul/Oct 07:00, covering the previous quarter
 - **Client-requested** → instantly, covering the last 30 days (max 3/day per client)
 - **"Send report now"** (admin) → instantly, covering the last 30 days
+
+Scheduled reports wait a couple of days after the period ends because Google
+Search Console figures arrive late. They are sent from
+`norton@northbearmedia.co.uk` (the mailbox saved in Settings).
 
 A site set to **Weekly** that also has target keywords and a Search Console
 property gets the one-page **weekly Google rankings report** in place of the
