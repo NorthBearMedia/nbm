@@ -210,9 +210,11 @@ export function findMovers(cur, prev, isBrand, keywords = [], relevant = () => t
 // and "rochdale" with a MAN van dealer's key searches and is a search for
 // a removal firm. So each search is judged once by Claude against what
 // the business does, and the verdict is kept, which makes it the same
-// answer every week. Without a key, or when the call fails, a plain word
-// rule stands in and the owner's copy says so.
-const RELEVANCE_SETTING = 'mover_relevance', RELEVANCE_KEEP = 1500, MOVER_POOL = 10;
+// answer every week. A verdict is kept for 60 days and then asked again,
+// since a business and its key searches change. Without a key, or when
+// the call fails, a search nobody has judged is left out, not guessed
+// at, and the owner's copy names it.
+const RELEVANCE_SETTING = 'mover_relevance', RELEVANCE_KEEP = 1500, RELEVANCE_DAYS = 60, MOVER_POOL = 10;
 const RELEVANCE_SYSTEM = `You help write a weekly Google rankings report for a business. You are given what the business does, its key searches, and a numbered list of other Google searches its website was shown for.
 For each search decide: could a person typing this plausibly be looking for what this business sells or does?
 A search is NOT relevant just because it shares words with the business. Example: for a dealer of MAN vans, "man with a van rochdale" is a search for a removal service and is not relevant; "tge van lease deals" is relevant.
@@ -221,13 +223,6 @@ Reply with JSON only, in the form {"relevant":[numbers],"not_relevant":[numbers]
 
 const siteKey = site => String(site?.domain || '').toLowerCase().replace(/^www\./, '');
 const aboutOf = site => String(site?.notes || '').replace(/\s+/g, ' ').trim();
-
-// The stand-in rule: the search shares a meaningful word with the key
-// searches or the "About this business" note.
-export function sharesAWord(query, site) {
-  const own = new Set(words(`${keywordsOf(site).join(' ')} ${aboutOf(site)}`).filter(w => w.length >= 3 && !FILLER.has(w)));
-  return words(query).some(w => own.has(w));
-}
 
 async function askClaude(site, queries) {
   const key = getAnthropicKey();
@@ -248,28 +243,34 @@ async function askClaude(site, queries) {
   return out;
 }
 
-// Returns { relevant(query), warning }. `ask` is the judge: (site,
-// queries) => { query: true|false }, or null when it has no key.
-export async function judgeRelevance(site, queries, ask = askClaude) {
+// Returns { relevant(query), unchecked, warning }. `ask` is the judge:
+// (site, queries) => { query: true|false }, or null when it has no key.
+// Verdicts are only written to the database when `remember` is set, which
+// a real report run does and a preview does not: looking must not write.
+export async function judgeRelevance(site, queries, { ask = askClaude, remember = false, today = todayISO() } = {}) {
   let all = {};
   try { all = JSON.parse(getSetting(RELEVANCE_SETTING) || '{}') || {}; } catch { /* start afresh */ }
-  const kept = all[siteKey(site)] || {};
+  const live = v => v && typeof v === 'object' && v.at >= addDays(today, -RELEVANCE_DAYS);
+  const kept = Object.fromEntries(Object.entries(all[siteKey(site)] || {}).filter(([, v]) => live(v)));
   const fresh = [...new Set(queries)].filter(q => !(q in kept));
-  let warning = '';
+  let warning = '', unchecked = [];
   if (fresh.length) {
     let verdicts = null, why = 'no Anthropic key is set in Pulse';
     try { verdicts = await ask(site, fresh); } catch (err) { why = short(err, 140); }
     if (verdicts) {
-      for (const q of fresh) if (typeof verdicts[q] === 'boolean') kept[q] = verdicts[q] ? 1 : 0;
-      // The newest verdicts are the ones kept when the list grows long.
-      all[siteKey(site)] = Object.fromEntries(Object.entries(kept).slice(-RELEVANCE_KEEP));
-      setSetting(RELEVANCE_SETTING, JSON.stringify(all));
+      for (const q of fresh) if (typeof verdicts[q] === 'boolean') kept[q] = { r: verdicts[q] ? 1 : 0, at: today };
+      if (remember) {
+        // The newest verdicts are the ones kept when the list grows long.
+        all[siteKey(site)] = Object.fromEntries(Object.entries(kept).slice(-RELEVANCE_KEEP));
+        setSetting(RELEVANCE_SETTING, JSON.stringify(all));
+      }
     }
-    if (fresh.some(q => !(q in kept))) {
-      warning = `"Other searches on the move" could not be checked for relevance by Claude this week (${verdicts ? 'its answer left some searches out' : why}), so a plain word rule was used instead. Read that list before this goes out.`;
+    unchecked = fresh.filter(q => !(q in kept));
+    if (unchecked.length) {
+      warning = `Claude could not check ${unchecked.length === 1 ? 'one search' : `${unchecked.length} searches`} for "Other searches on the move" (${verdicts ? 'its answer left them out' : why}), so ${unchecked.length === 1 ? 'it is' : 'they are'} left off the page: ${unchecked.slice(0, 6).map(x => `"${x}"`).join(', ')}${unchecked.length > 6 ? ` and ${unchecked.length - 6} more` : ''}.`;
     }
   }
-  return { relevant: q => (q in kept ? kept[q] === 1 : sharesAWord(q, site)), warning };
+  return { relevant: q => kept[q]?.r === 1, unchecked, warning };
 }
 
 // The owner's notes, as he wrote them: one item per line, with a leading
@@ -324,7 +325,8 @@ const short = (err, len = 160) => String(err?.message || err || '').replace(/\s+
 
 // ---------- gather ----------
 // opts.today and opts.sources exist for tests; a real run reads the three
-// services directly.
+// services directly. opts.remember lets the run keep what it learned (the
+// relevance verdicts): a report run sets it, a preview does not.
 export async function gatherWeeklyRankings(site, start, end, opts = {}) {
   const today = opts.today || todayISO();
   const gsc = opts.sources?.gsc || gscApi, ga4 = opts.sources?.ga4 || ga4Api, fathom = opts.sources?.fathom || fathomApi;
@@ -376,10 +378,12 @@ export async function gatherWeeklyRankings(site, start, end, opts = {}) {
   // top three that pass are shown.
   const pool = moverPool(cur, prev, isBrand, keywords);
   const inPool = new Set([...pool.up.slice(0, MOVER_POOL), ...pool.down.slice(0, MOVER_POOL)].map(m => m.query));
-  const judged = await judgeRelevance(site, [...inPool], opts.sources ? opts.sources.relevance || (() => null) : undefined);
+  const judged = await judgeRelevance(site, [...inPool], { remember: Boolean(opts.remember), today, ...(opts.sources ? { ask: opts.sources.relevance || (() => null) } : {}) });
   if (judged.warning) warnings.push(judged.warning);
   data.movers = findMovers(cur, prev, isBrand, keywords, q => inPool.has(q) && judged.relevant(q));
-  data.movers.leftOut = data.movers.leftOut.filter(q => inPool.has(q));
+  // What the owner is told was judged not relevant. A search that could
+  // not be checked is named in the warning above instead.
+  data.movers.leftOut = data.movers.leftOut.filter(q => inPool.has(q) && !judged.unchecked.includes(q));
 
   // A source Pulse has shown, from the website names it records, to be
   // carrying another website's visits is left out, as in the full report.
@@ -581,10 +585,11 @@ export function weeklyCheck(data, { staleNotes = false } = {}) {
   const e = data.enquiries;
   // A count that needs no cookies does not fall to nothing in a week
   // while Analytics still sees enquiries, unless its tracking has stopped.
-  // A part week is checked too, against the whole of the week before: a
-  // quiet Monday a week ago must not hide a tracker that has stopped.
+  // A part week is checked too, against the whole of the week before.
+  // It needs three whole days of a part week to judge: a Monday or a
+  // Tuesday with no enquiries is ordinary.
   const fathomBefore = p.partial ? e?.fathomPrevWeek ?? e?.fathomPrevCount : e?.fathomPrevCount;
-  if (e?.source === 'ga4' && e.fathomQuiet && fathomBefore > 0) {
+  if (e?.source === 'ga4' && e.fathomQuiet && fathomBefore > 0 && (!p.partial || p.days >= 3)) {
     holds.push(`Fathom ${p.partial ? 'has counted no enquiries so far this week' : 'counted no enquiries this week'} after ${n0(fathomBefore)} ${p.partial ? 'in the whole of the week before' : 'the week before'}, while Google Analytics recorded ${n0(e.count)}. The enquiry tracking on the site may have stopped: check the forms and the phone and email links. As it stands the report uses the Analytics count.`);
   }
   const story = weeklyStory(data);
@@ -611,7 +616,7 @@ export function weeklyCheck(data, { staleNotes = false } = {}) {
     if (e.leftOut?.length) notes.push(`Not counted as enquiries, because they are not someone getting in touch: ${e.leftOut.slice(0, 4).map(x => `"${x}"`).join(', ')}.`);
   } else if (e.began) notes.push(`Fathom enquiry events began on ${e.began}, and the report says so.`);
   if (e?.mixed) notes.push('This week and the week before had their enquiries counted in different ways (one by Fathom, one by Google Analytics), so the report shows this week\'s figure without a comparison.');
-  if (data.movers.leftOut?.length) notes.push(`Left out of "Other searches on the move" as not relevant to the business: ${data.movers.leftOut.slice(0, 6).map(x => `"${x}"`).join(', ')}${data.movers.leftOut.length > 6 ? ` and ${data.movers.leftOut.length - 6} more` : ''}.`);
+  if (data.movers?.leftOut?.length) notes.push(`Left out of "Other searches on the move" as not relevant to the business: ${data.movers.leftOut.slice(0, 6).map(x => `"${x}"`).join(', ')}${data.movers.leftOut.length > 6 ? ` and ${data.movers.leftOut.length - 6} more` : ''}.`);
   if (!data.notes.length) notes.push('There are no "What we did this week" notes for this site, so that box is left out. Add them in the site settings.');
   if (story.total && !story.showing) notes.push('None of the key searches showed in Google at all this week.');
   return { outcome: holds.length ? 'hold' : 'pass', holds, notes, reviewedBy: 'rules', swapped: false };
