@@ -92,7 +92,7 @@ add_action('pre_get_posts', 'modify_main_query_for_sorting');
                                             if ($is_first_image) {
                                 ?>
                                                 <figure>
-                                                    <img src="<?php echo esc_url(nbm_at_img($galleryImage, 'w600')); ?>" alt="<?php echo esc_attr(nbm_vehicle_alt(get_the_ID())); ?>" loading="lazy" decoding="async">
+                                                    <img src="<?php echo esc_url(nbm_at_img($galleryImage, 'w600')); ?>" alt="<?php echo esc_attr(nbm_vehicle_alt(get_the_ID())); ?>" <?php $nbm_i = $GLOBALS['wp_query']->current_post; echo $nbm_i < 3 ? 'loading="eager"' . ( 0 === $nbm_i ? ' fetchpriority="high"' : '' ) : 'loading="lazy"'; // NBM 1.5.1: first row of photos loads straight away (mobile LCP) ?> decoding="async">
                                                 </figure>
                                 <?php
                                                 $is_first_image = false; // Set to false so that the next images won't be displayed

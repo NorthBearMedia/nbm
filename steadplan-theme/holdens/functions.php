@@ -1613,6 +1613,16 @@ add_action( 'save_post', function ( $id, $post ) {
 }, 10, 2 );
 add_action( 'trashed_post', 'nbm_purge_page_cache' );
 add_action( 'deleted_post', 'nbm_purge_page_cache' );
+// NBM 1.5.3: Hostinger's "clear cache" does not empty this page cache, so after a theme deploy
+// the first request that reaches PHP (any uncached page, such as the showroom) purges it once.
+add_action( 'send_headers', function () {
+    $ver = wp_get_theme()->get( 'Version' );
+    if ( ! $ver || get_option( 'nbm_purged_theme_ver' ) === $ver ) {
+        return;
+    }
+    update_option( 'nbm_purged_theme_ver', $ver, true );
+    nbm_purge_page_cache();
+} );
 
 // ═══ NBM 1.3.0: search visibility pack (Dec 2026) ═══════════════════════════
 // Hal's ask on 9 Dec: rank for MAN TGE searches, not just "Steadplan".

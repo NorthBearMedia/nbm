@@ -34,4 +34,12 @@ $nbm_a = nbm_auto_stock();
         </div>
     </div>
 </section>
+<script>
+// The theme hides the header until each template's intro animation brings it in (same as the MAN TGE page).
+document.addEventListener('DOMContentLoaded', function () {
+    var h = document.querySelector('header');
+    if (!h) return;
+    if (window.gsap) { gsap.to(h, { y: 0, duration: .3 }); } else { h.style.transform = 'none'; }
+});
+</script>
 <?php get_footer(); ?>

@@ -1253,3 +1253,72 @@ renamed vans). So the work goes into the pages that last, and van pages feed the
   pages have the trail, matching breadcrumb data and similar vans; JSON-LD parses on
   every page; no PHP notices; desktop 1440 and iPhone 13 screenshots reviewed;
   livecheck 41/41.
+
+## 17 Dec — Theme 1.5.0-nbm: step-one SEO fixes (live, checked)
+
+Norton's seven-point list, in order. Server side: .htaccess (see
+steadplan-tools/htaccess-1.5.0/README.md; backup in nbm-private-files) and new video files.
+1. Placeholder text: dynamic/testimonials.php skips lorem ipsum / "Jane Smith" / "Company name"
+   entries and drops the section when none are real (the homepage one was all placeholder, hidden
+   by CSS). Footer "Rating / 5 stars here" block removed (also display:none).
+2. Sitemap and duplicates: colour (404), category, cab_type and fuel_type taxonomies out of the
+   sitemap; body types with one van or none out (wpseo_exclude_from_sitemap_by_term_ids).
+   Cab-type and fuel-type pages always noindex; any vehicle filter page with one van or none
+   noindex (they return when stock grows). /category/article/ canonical to /news/ (page for page).
+3. Speed: hero H1/H2/buttons/background and the showroom heading/sort/list no longer start at
+   opacity 0; the footer's letter-by-letter SplitType reveal is gone and SplitType only loads on
+   the old templates that still use it (404, "work" posts, industry/services taxonomies,
+   framework template); gsap and ScrollTrigger load once (the footer copies removed). Hero video
+   re-encoded (desktop 10.2 MB -> 3.7 MB, mobile 4.9 MB -> 1.4 MB at its real 406x720 size, same
+   60 s), new posters from the first frame, loaded only after window load. Files:
+   uploads/nbm-video/hero-{desktop,mobile}-v2.mp4 and -poster-v2.jpg (old files left in place).
+   LiteSpeed page cache was never storing pages (miss every time, also from the server itself):
+   .htaccess now has CacheLookup on + no-autoflush, logged-in visitors bypass it. Pages now hit.
+4. Technical: http and www already 301 to https (not an empty reply from here or from the server);
+   .htaccess rule now sends www to the bare domain directly; HSTS max-age=31536000 added. /feed/
+   works again (Holdens' fb_disable_feed wp_die removed); xmlrpc.php 403 (the 500 came from the
+   'wp_xmlrpc_server_class' => false filter, removed). Homepage WebPage schema, og:title,
+   og:description and article:modified_time match the live page (NBM_HOME_MODIFIED 2026-12-16).
+5. Keyword gaps: /automatic-vans-for-sale/ (page 2775, template-automatic.php, created once on
+   init, option nbm_auto_page_v1): title as asked, live count intro, every automatic van listed.
+   North west and Yorkshire on the homepage subtitle and the MAN TGE page branches card.
+   Used MAN TGE section: waiting for Norton to confirm whether Steadplan sources them.
+6. Internal links: homepage subtitle links "MAN TGE" to /man-tge-for-sale/; Leeds and Burnley stock
+   sections add MAN TGE and automatic vans buttons; every blog post ends with a "Related:" link
+   (mapping by post ID in nbm_post_sales_link(), keyword fallback for new posts).
+7. On-page: 11 blog titles over 60 shortened (map by ID); meta descriptions for privacy, cookie,
+   terms and /category/article/; H1 on homepage/Leeds/Burnley is now the keyword line with the
+   slogan in div.nbm-h1look styled to the old H1's measured computed values (nbm_h1look_css);
+   /news/ H1 "MAN TGE News and Van Buying Guides"; news thumbnails use the post title as alt when
+   empty; careers images described. Van pages: H1 adds colour, plate (used) and "(Stock No. X)"
+   only where the heading would otherwise repeat (22 of 45 on 17 Dec: new vans have no year and
+   16 have no colour in the feed); all 45 unique; titles <= 65 chars without the Ref.
+Rochdale untouched until Norton confirms sales there (its 1.4.2 heading and stock buttons kept).
+
+### 1.5.1 to 1.5.3 (same day, from the QC)
+- 1.5.1: the showroom's largest element became the first van photo, lazy-loaded from AutoTrader.
+  First three photos on the showroom, filter pages and PPC showroom now load eagerly, the first
+  with fetchpriority high (archive-vehicle.php, ppc-showroom.php).
+- 1.5.2: the new automatic vans page had no visible header: nav.php starts the header at
+  translateY(-100px) and every template brings it in itself. template-automatic.php now does the
+  same as template-man-tge.php. Any new template needs this too.
+- 1.5.3: Hostinger's hosting_cache_clear ("Request accepted") does NOT empty the LiteSpeed page
+  cache the theme turns on (a copy from 09:50 survived three clears). The theme now sends
+  X-LiteSpeed-Purge: * once per theme version (option nbm_purged_theme_ver), on the first request
+  that reaches PHP. After a deploy, load /showroom/ (never cached) and the purge happens.
+  Proved live: the automatic page and homepage went to a fresh miss straight after.
+- /news/ H1: blog.css sets .blog .latestArticle h1 to font-size 0 / opacity 0 below 768px (as it
+  did for "Featured Article"), so the H1 is invisible on phones. Left as designed; raised with Norton.
+
+Checked on 1.5.3: 63 data checks pass (sitemaps, robots, canonical, schema, titles, H1s, links,
+alt text, feed, xmlrpc, HSTS, cache hits). Hero headings pixel-compared before/after at 360, 414,
+768, 1100 and 1440 for home, Leeds, Burnley, Rochdale: Leeds/Burnley/Rochdale identical (0 px);
+homepage boxes identical, only the subtitle differs (new text and link; on 1100/1440 the block sits
+18-22 px higher because the subtitle is a line longer). Screenshots desktop + mobile: homepage,
+Leeds (full), Burnley, Rochdale, showroom, news, a blog post, a van page, MAN TGE card, automatic
+page (full). Branch pages report a 5400 px body scrollWidth in full-page captures: decorative
+parallax layers, clipped by overflow hidden, no sideways scroll, same on untouched Rochdale.
+Mobile Lighthouse in the sandbox (Google/CDN scripts blocked, so optimistic): before (1.4.3) home 78,
+MAN TGE 81, showroom 71, Leeds 70; after two runs home 84/85, MAN TGE 85/85, Leeds 85/83;
+showroom 75/70 on 1.5.0, then 73/77/80 on 1.5.1. Remaining showroom cost: render-blocking head
+scripts (two jQuery copies, gsap, ScrollTrigger, vehicle.css, filter plugin), about 0.7 s.
