@@ -1322,3 +1322,40 @@ Mobile Lighthouse in the sandbox (Google/CDN scripts blocked, so optimistic): be
 MAN TGE 81, showroom 71, Leeds 70; after two runs home 84/85, MAN TGE 85/85, Leeds 85/83;
 showroom 75/70 on 1.5.0, then 73/77/80 on 1.5.1. Remaining showroom cost: render-blocking head
 scripts (two jQuery copies, gsap, ScrollTrigger, vehicle.css, filter plugin), about 0.7 s.
+
+## 21 Dec — DMARC added for Sam's Mailchimp (zone checked)
+
+- Norton logged in to Namecheap (`steadplansales`) and went Hosting List → Go to cPanel →
+  Zone Editor → steadplan.co.uk. The sandbox can't do this part: Namecheap is blocked by
+  the environment's network settings, and cPanel runs on port 2083, which the agent proxy
+  doesn't support at all. Norton does the clicks; a screenshot of the zone is enough for
+  us to read it.
+- Zone before the change (31 records, read from Norton's screenshots):
+  A @ 77.37.35.74 (Hostinger, TTL 300); MX 0 steadplan-co-uk.mail.protection.outlook.com;
+  www and ftp CNAME → apex; Microsoft 365 records (autodiscover, sip, lyncdiscover,
+  enterpriseenrollment, enterpriseregistration CNAMEs; _sip._tls and _sipfederationtls._tcp
+  SRV); SPF TXT as in the August notes (+a +mx, two 66.29.132.x ip4s,
+  include:spf.web-hosting.com, ip4:109.169.82.58, spf.protection.outlook.com,
+  spf.uk.exclaimer.net, -all); Mailchimp k2._domainkey → dkim2.mcsv.net and
+  k3._domainkey → dkim3.mcsv.net (both correct); cPanel service records (cpanel, webmail,
+  whm, webdisk, cpcalendars, cpcontacts, autoconfig A → 66.29.132.89; carddav/caldav SRV
+  and TXT; _autodiscover._tcp SRV); default._domainkey TXT. No `_dmarc` record.
+- Added: TXT `_dmarc` = `v=DMARC1; p=none;` (TTL 14400, monitor only). Nothing else
+  touched. Next: Sam clicks Authenticate on the Mailchimp Domains page (his Entri link
+  isn't needed).
+- Correction to the chat steps of 18 Dec: steadplan.co.uk is not in this Namecheap
+  account's Domain List (registration is with Creative World; the account's own domain is
+  steadplanclassics.com), so there is no Advanced DNS page or auto-renew for it there.
+  Registration expires 14 Jan 2027: Hal to confirm Creative World renews it. The Namecheap
+  hosting plan holds the zone, so its renewal matters just as much (website and email
+  stop if it lapses): check its date under Hosting List.
+- For later, not urgent:
+  - No Microsoft 365 DKIM in the zone (no selector1/selector2._domainkey CNAMEs), so
+    Steadplan's own mail isn't DKIM-signed as steadplan.co.uk. Sort that before DMARC is
+    ever tightened past p=none.
+  - default._domainkey (cPanel's key for the Namecheap server) looks like two keys run
+    together. Harmless: no mail goes out from that server. Leave it.
+  - Still OPEN (see the CF7 note above): SPF has no Hostinger include, and website
+    enquiries go out through Hostinger's PHP mail() as noreply@steadplan.co.uk, so they
+    may be landing in junk. Fix options: send through an SMTP mailbox, or add Hostinger's
+    SPF include.
