@@ -1342,7 +1342,7 @@ scripts (two jQuery copies, gsap, ScrollTrigger, vehicle.css, filter plugin), ab
   and TXT; _autodiscover._tcp SRV); default._domainkey TXT. No `_dmarc` record.
 - Added: TXT `_dmarc` = `v=DMARC1; p=none;` (TTL 14400, monitor only). Nothing else
   touched. Next: Sam clicks Authenticate on the Mailchimp Domains page (his Entri link
-  isn't needed).
+  isn't needed). Told Sam 21 Dec, in his Mailchimp thread (Gmail msg 1a29964a2579dd2c).
 - Correction to the chat steps of 18 Dec: steadplan.co.uk is not in this Namecheap
   account's Domain List (registration is with Creative World; the account's own domain is
   steadplanclassics.com), so there is no Advanced DNS page or auto-renew for it there.
