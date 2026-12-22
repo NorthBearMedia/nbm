@@ -1359,3 +1359,26 @@ scripts (two jQuery copies, gsap, ScrollTrigger, vehicle.css, filter plugin), ab
     enquiries go out through Hostinger's PHP mail() as noreply@steadplan.co.uk, so they
     may be landing in junk. Fix options: send through an SMTP mailbox, or add Hostinger's
     SPF include.
+
+## 22 Dec — Website enquiry counts and form settings (read-only check)
+
+Counts only, from the CFDB7 table (`sc_db7_forms`) by WP-CLI. No enquirer details read out or stored.
+- Settings: every enquiry comes through CF7 form 5. To: sales@, veyre@, mkilner@, ljohnston@,
+  moconnor@ steadplan.co.uk. lawrence@holdens.agency is off the list (closes the Sept OPEN item).
+  From noreply@steadplan.co.uk, Reply-To the customer, no autoreply, no SMTP plugin. Name,
+  company, email and message are required (a private buyer has to invent a company).
+- Stored per month / likely real (rough filter for spam and our own tests):
+  old site Jan 39/39 (from the 15th), Feb 64/64, Mar 51/50, Apr 52/51, May 59/58, Jun 27/27;
+  new site Sep 20/19 (from the 2nd), Oct 29/28, Nov 23/21, Dec 13/13 (to the 22nd).
+  Feb to May averages about 56 a month, Sep to Nov about 23. Cause not established: the form
+  records no traffic source, so Holdens' ads stopping is a guess until Hal's ad figures arrive.
+- Jul/Aug are a gap, not zero: the database we migrated is a dump generated 3 Jul 2026 11:38.
+  Old-site enquiries from then to 2 Sep never came across. The vehicle dates stopping "around
+  2 July" (3 Sep note) fit the dump date too, so that isn't evidence of when the old key died.
+- page-url is filled in for the first form only, and van pages carry two, so splitting enquiries
+  by page from this field is unreliable.
+- Latest enquiry 18 Dec 09:01, after the 17 Dec release. Form, script and CF7 endpoint all load on
+  the contact page and a van page on 22 Dec; no full test submission made (it emails five staff).
+- Junk risk, correcting the 21 Dec note: Vicky received the 2 Sep test at sales@, so delivery
+  worked then. Which folder it reached was never recorded. To settle it, compare the inbox with
+  the site's count (23 stored in November).
