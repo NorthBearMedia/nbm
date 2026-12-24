@@ -1400,3 +1400,16 @@ Search Console. The site's own log can't help before 2026: CFDB7 was installed 1
 - Organic search enquiries: about 6 a month before June, about 11 since go-live. Caveat: organic
   visits jumped the week the ads stopped, so some of it is people who used to click an ad.
 - Supersedes the 22 Dec line that the cause was not established.
+
+## 24 Dec: MAN TGE page changes for "man tge uk" (theme 1.5.4, live)
+
+Norton approved these on 24 Dec (this replaces the earlier "leave the MAN TGE title alone" rule for this page).
+- Yoast title on page 2773 is now "MAN TGE UK | New & Used MAN TGE Vans for Sale | Steadplan", with a new
+  description. Old title: "MAN TGE for Sale | New & Used MAN TGE Vans | Steadplan".
+- template-man-tge.php: new sections "MAN TGE UK prices" (3.140, 3.160, 3.180, lowest price and count read
+  live from new panel vans in stock) and "Buying a MAN TGE from anywhere in the UK". No delivery claim:
+  Steadplan have not confirmed they deliver nationwide. H1 and FAQs unchanged.
+- functions.php: posts 2163, 2604 and 2368 link their first plain "MAN TGE" to the page.
+- hosting_deploy refuses /home/user/nbm/steadplan-theme/holdens ("home, system or credentials location").
+  Deploy from a clean copy in the scratchpad, as before. The 60s timeout is normal; the upload took about
+  4 minutes. Check the version in style.css on the server before retrying.

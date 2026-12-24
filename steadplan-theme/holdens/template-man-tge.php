@@ -58,6 +58,30 @@ $nbm_faq = array(
     array( 'Can you convert a TGE for my trade?', 'Yes. We fit wheel and tyre upgrades, bull bars and light bars, roof racks and other everyday conversions, and arrange specialist bodies such as tippers, dropsides and Lutons.' ),
 );
 $nbm_show_first = 8;
+
+// 1.5.4: UK prices by engine, read from live stock (new panel vans only, so like for like).
+$nbm_engines = array(
+    '3.140' => array( 'text' => 'The everyday engine, for trades, local rounds and lighter loads.', 'count' => 0, 'from' => 0, 'drive' => array(), 'box' => array() ),
+    '3.160' => array( 'text' => 'The step up in power, for heavier loads and regular motorway miles.', 'count' => 0, 'from' => 0, 'drive' => array(), 'box' => array() ),
+    '3.180' => array( 'text' => 'The most powerful of the three, a biturbo diesel for towing, full loads and 4x4 work.', 'count' => 0, 'from' => 0, 'drive' => array(), 'box' => array() ),
+);
+foreach ( $nbm_ids as $id ) {
+    $name = get_the_title( $id );
+    if ( 'New' !== get_post_meta( $id, 'condition', true ) || 'Panel Van' !== get_post_meta( $id, 'body_type', true ) ) { continue; }
+    if ( ! preg_match( '/\b3\.?(140|160|180)/', $name, $m ) ) { continue; }
+    $e = '3.' . $m[1];
+    $nbm_engines[ $e ]['count']++;
+    $price = (int) preg_replace( '/[^0-9.]/', '', get_post_meta( $id, 'supplied_price', true ) );
+    if ( $price > 0 && ( ! $nbm_engines[ $e ]['from'] || $price < $nbm_engines[ $e ]['from'] ) ) { $nbm_engines[ $e ]['from'] = $price; }
+    if ( preg_match( '/\b(FWD|RWD|4WD)\b/', $name, $d ) ) { $nbm_engines[ $e ]['drive'][ $d[1] ] = str_replace( array( 'FWD', 'RWD', '4WD' ), array( 'front-wheel drive', 'rear-wheel drive', '4x4' ), $d[1] ); }
+    $g = strtolower( get_post_meta( $id, 'transmission', true ) );
+    if ( $g ) { $nbm_engines[ $e ]['box'][ $g ] = $g; }
+}
+$nbm_uk = array(
+    array( 'See the van online', 'Every TGE we have for sale is on this site with its photos, full specification and price, so you can narrow it down from home.' ),
+    array( 'Ask before you travel', 'Send us a message with the van you like and what you need it to do. We will answer your questions before you make the trip.' ),
+    array( 'Get a finance quote', 'We offer finance on the vans we sell, plus van leasing and fleet deals. Ask for a quote with your enquiry.' ),
+);
 ?>
 <?php echo function_exists( 'nbm_stock_css' ) ? nbm_stock_css() : ''; ?>
 <style>
@@ -101,6 +125,11 @@ $nbm_show_first = 8;
 .nbm-more{display:inline-flex;align-items:center;gap:8px;font-family:"Sora",sans-serif;font-size:14px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:#E3F74D;text-decoration:none;transition:gap .2s}
 .nbm-more:hover{gap:12px}.nbm-more svg{width:18px;height:18px;flex:none}
 .nbm-links{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+
+.nbm-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:899px){.nbm-grid-3{grid-template-columns:minmax(0,1fr)}}
+.nbm-price .from{font-family:"Sora",sans-serif;font-size:clamp(20px,1.7vw,24px);font-weight:600;line-height:1.3;color:#E3F74D;margin:0 0 14px}
+.nbm-price .spec{font-size:15px;color:#adadad;margin-top:14px}
 
 .nbm-stock-all{margin-top:20px}
 .nbm-stock-all>summary{list-style:none;display:inline-flex;margin-top:14px}
@@ -184,6 +213,45 @@ $nbm_show_first = 8;
                 </div>
             <?php endforeach; ?>
         </div>
+    </div>
+</section>
+
+<section class="nbm-sec" id="uk-prices">
+    <div class="nbm-wrap">
+        <span class="nbm-kicker">UK prices</span>
+        <h2>MAN TGE UK prices.</h2>
+        <p class="intro">What a new MAN TGE panel van costs at Steadplan today, by engine. These prices come straight from our live stock and are before VAT.</p>
+        <div class="nbm-grid nbm-grid-3">
+            <?php foreach ( $nbm_engines as $name => $e ) : ?>
+                <div class="nbm-card nbm-price">
+                    <h3>MAN TGE <?php echo esc_html( $name ); ?></h3>
+                    <span class="from"><?php echo $e['from'] ? 'From &pound;' . esc_html( number_format( $e['from'] ) ) . ' + VAT' : 'Ask for a price'; ?></span>
+                    <p><?php echo esc_html( $e['text'] ); ?></p>
+                    <?php if ( $e['count'] ) : ?><p class="spec"><?php
+                        echo esc_html( $e['count'] . ' new panel van' . ( 1 === $e['count'] ? '' : 's' ) . ' in stock: ' . implode( ' or ', $e['drive'] ) . ( $e['box'] ? ', ' . implode( ' or ', $e['box'] ) : '' ) . '.' );
+                    ?></p><?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="nbm-links"><a class="nbm-btn" href="#stock">See TGEs in stock<?php echo nbm_arrow(); ?></a></div>
+    </div>
+</section>
+
+<section class="nbm-sec nbm-sec-alt">
+    <div class="nbm-wrap">
+        <span class="nbm-kicker">Across the UK</span>
+        <h2>Buying a MAN TGE from anywhere in the UK.</h2>
+        <p class="intro">You don't have to live near Leeds, Burnley or Rochdale to buy your next van from us.</p>
+        <div class="nbm-grid nbm-grid-3">
+            <?php foreach ( $nbm_uk as $n => $w ) : ?>
+                <div class="nbm-card">
+                    <span class="num"><?php echo esc_html( sprintf( '%02d', $n + 1 ) ); ?></span>
+                    <h3><?php echo esc_html( $w[0] ); ?></h3>
+                    <p><?php echo esc_html( $w[1] ); ?></p>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="nbm-links"><a class="nbm-btn" href="#enquire">Make an enquiry<?php echo nbm_arrow(); ?></a></div>
     </div>
 </section>
 

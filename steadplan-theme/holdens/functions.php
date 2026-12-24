@@ -2958,3 +2958,18 @@ add_filter( 'the_content', function ( $content ) {
     if ( is_singular( 'post' ) && in_the_loop() && is_main_query() ) { $content .= nbm_post_sales_link( get_the_ID() ); }
     return $content;
 }, 20 );
+
+// 1.5.4: the MAN TGE blog posts also link to the MAN TGE page from their text, on the
+// first plain mention of "MAN TGE" outside headings and existing links.
+add_filter( 'the_content', function ( $content ) {
+    if ( ! is_singular( 'post' ) || ! in_the_loop() || ! is_main_query() || ! in_array( get_the_ID(), array( 2163, 2604, 2368 ), true ) ) { return $content; }
+    $skip  = 0;
+    $parts = preg_split( '/(<[^>]+>)/', $content, -1, PREG_SPLIT_DELIM_CAPTURE );
+    foreach ( $parts as $i => $part ) {
+        if ( preg_match( '/^<(\/?)(a|h[1-6])\b/i', $part, $m ) ) { $skip += $m[1] ? -1 : 1; continue; }
+        if ( $skip > 0 || '' === $part || '<' === $part[0] || ! preg_match( '/\bMAN TGE\b/', $part ) ) { continue; }
+        $parts[ $i ] = preg_replace( '/\bMAN TGE\b/', '<a href="' . esc_url( home_url( '/man-tge-for-sale/' ) ) . '">MAN TGE</a>', $part, 1 );
+        return implode( '', $parts );
+    }
+    return $content;
+}, 19 );
