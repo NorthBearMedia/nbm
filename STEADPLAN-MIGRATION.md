@@ -1382,3 +1382,21 @@ Counts only, from the CFDB7 table (`sc_db7_forms`) by WP-CLI. No enquirer detail
 - Junk risk, correcting the 21 Dec note: Vicky received the 2 Sep test at sales@, so delivery
   worked then. Which folder it reached was never recorded. To settle it, compare the inbox with
   the site's count (23 stored in November).
+
+## 24 Dec — Enquiries against earlier years: the drop is the old paid ads stopping
+
+Source: GA4 property 407108146 (Holdens' original, data from Sept 2023; Composio google_analytics) and
+Search Console. The site's own log can't help before 2026: CFDB7 was installed 15 Jan 2026.
+- Only like-for-like event across years is "Contact Form - Contact Us" (contact page only):
+  2024 37, 2025 90, 2026 102 to 22 Dec. Jun to Dec: 61 in 2025, 42 in 2026. Van page enquiries
+  ("Enquiry Form - Vehicle Page") only tracked from Jan 2026. Ignore form_submit: it is the showroom
+  filter. GA4 catches roughly 60 to 70% of what the site's log holds, so use it for shares and trends.
+- Paid ads (Meta, Performance Max, Google search) ran at about 9,000 to 11,000 visits a month from
+  Apr 2025 to May 2026. Meta stopped 25 May 2026, Google 28/29 May. Total visits: 10,505 in May, 2,442
+  in June. That is Hal's "drop in enquiries since the end of May" (his 11 Aug email), three months
+  before our 2 Sep go-live. Who stopped them, and the spend, not known.
+- Tracked enquiries by source, 15 Jan to 31 May 2026: 163, of which 108 (66%) from paid ads and 55 not
+  (about 12 a month). 2 Sep to 22 Dec: 60, none from ads (about 16 a month).
+- Organic search enquiries: about 6 a month before June, about 11 since go-live. Caveat: organic
+  visits jumped the week the ads stopped, so some of it is people who used to click an ad.
+- Supersedes the 22 Dec line that the cause was not established.
